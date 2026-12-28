@@ -388,6 +388,7 @@
   }
   function drawLaunch(dt) {
     if (!launch) return; const l = launch, tn = l.town, C = tn.sea ? SEA_C : LAND_C, col = townCol(tn), L = l.x - 14, sea = Math.round(sm.sea); l.t += dt;
+    for (const [id, at] of [['ignite', .4], ['lift', IGNITE], ['star', 7.2]]) if (passed(l.t, dt, at)) cues.push(id);
     let y = H; if (tn.sea) y = sea + 1; else for (let i = 0; i < 28; i++) y = Math.min(y, groundY(L + i));
     const base = y; l.up = climb(l.t - IGNITE); y -= Math.round(l.up); const shy = !calm && l.t < IGNITE && l.t > .5 ? Math.round(Math.sin(clock * 50) * .6) : 0;
     if (y > -SKY - 50) {
@@ -413,6 +414,8 @@
   }
 
   /* ---------- 毎フレーム ---------- */
+  /* 絵と同じ瞬間に鳴らす音の合図。ui.js が毎フレーム取り出す */
+  const cues = [], passed = (t, dt, at) => t >= at && t - dt < at;
   function fx(e) {
     if (e.t === 'meteor') meteor = { t: 0, x: clamp(view.x + (Math.random() - .3) * 260, 300, W - 60) };
     if (e.t === 'erupt') { shake = calm ? 0 : 1.2; for (let i = 0; i < 70; i++) lava(1.6); }
@@ -466,7 +469,7 @@
       if (Sim.isMind(g) && a.h >= 3 && nt > .3) { const fxx = x + (a.dir > 0 ? w * .72 : w * .28), fy = y + h * .4, q = Math.floor(clock * 8 + a.off * 9) % 3; bx.globalAlpha = .16; disc(fxx, fy, 11 + q, '#ffb347'); bx.globalAlpha = 1; rect('#ff7a2e', fxx - 1, fy - 1, 3, 3); rect('#ffe08a', fxx, fy - 1 - (q > 0), 1, 3); }
     }
     drawLaunch(dt);
-    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
+    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { cues.push('impact'); flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
     if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; flash -= dt * .9; }
     if (S.shocks.some(q => q.type === 'flare')) { const c = ['#5ef2b8', '#8f7bff', '#f27bd0']; for (let x = v0; x < v1; x += 3) { const y = 22 + Math.sin(x * .02 + clock * .5) * 10 + Math.sin(x * .05 - clock) * 5; bx.globalAlpha = .28; rect(c[Math.floor(x / 90) % 3 | 0], x, y, 2, 16 + 8 * Math.sin(x * .09 + clock)); } bx.globalAlpha = 1; }
     shake = Math.max(0, shake - dt);
@@ -502,5 +505,5 @@
     for (const a of actors) { if (a.out) continue; const q = box(a), dx = Math.max(q[0] - x, 0, x - q[0] - q[2]), dy = Math.max(q[1] - y, 0, y - q[1] - q[3]), d = Math.hypot(dx, dy) * 100 + Math.hypot(q[0] + q[2] / 2 - x, q[1] + q[3] / 2 - y) + (a.sp.g.kind === PHOTO ? 25 : 0); if (d < bd) { bd = d; b = a; } }
     return b && bd < 700 ? b : null;
   }
-  window.World = { SOIL, frame, present, setState, fx, view, hit, minZ, homeZ, actors };
+  window.World = { cues, SOIL, frame, present, setState, fx, view, hit, minZ, homeZ, actors };
 })();
