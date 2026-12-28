@@ -28,7 +28,7 @@
     const l = document.createElement('label'); l.className = 'sl'; const s = document.createElement('span'), o = document.createElement('output'), i = document.createElement('input');
     s.textContent = name; Object.assign(i, { type: 'range', min: a, max: b, step: st }); i.addEventListener('input', () => { S.env[k] = +i.value; Sim.computeEnv(S); panel(); }); l.append(s, o, i); $('sliders').append(l); outs[k] = [o, i, f];
   }
-  $('drift').addEventListener('change', e => { S.drift = e.target.checked; Sim.computeEnv(S); });
+  $('drift').addEventListener('change', e => { Sim.setDrift(S, e.target.checked); panel(); });
   $('dis').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { Sim.disaster(S, d); drain(); } });
 
   function setSpeed(v) { speed = v; if (v) lastSpeed = v; for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', +b.dataset.speed === v); }
@@ -353,6 +353,7 @@
   }
   function panel() {
     const e = S.eff; for (const [k, , , , , f] of SL) { const [o, i] = outs[k]; o.textContent = f(e[k]); if (document.activeElement !== i || +i.value !== S.env[k]) i.value = S.env[k]; }
+    { const w = Sim.causes(S), t = w.length ? 'つまみの値からのずれ: ' + w.join('・') : ''; if ($('why').textContent !== t) $('why').textContent = t; $('why').hidden = !t; }
     $('drift').checked = S.drift; $('era').textContent = Sim.era(S); $('s-time').textContent = Sim.fmt(S.myr); $('s-o2').textContent = S.o2.toFixed(S.o2 < 10 ? 1 : 0) + '%'; $('s-temp').textContent = Math.round(e.temp) + '℃'; $('s-sp').textContent = S.species.length;
     const v = Sim.civInfo(S); $('s-civ').hidden = !v; if (v) $('s-civ').textContent = '文明の段階 ' + v.stage; story();
   }
@@ -366,7 +367,7 @@
   }
   let now = null;
   function story() {
-    now = Sim.affinity(Object.assign({}, S.eff, { o2: S.flags.multi ? Sim.o2goal(S) : 21 }), S.luck || {}); favor();
+    now = Sim.affinity(Object.assign({}, S.eff, S.eff.calm, { o2: S.flags.multi ? Sim.o2goal(S) : 21 }), S.luck || {}); favor();
     const L = S.lord || ['', '']; $('s-lord').textContent = S.flags.multi ? '陸の主役 ' + (L[1] ? Sim.CLS[L[1]].n : '空席') + '　海の主役 ' + (L[0] ? Sim.CLS[L[0]].n : '空席') : S.type || '';
     const r = route(S).slice(-7), p = $('path'), key = r.join() + S.type + p.clientWidth; if (p.dataset.k !== key) { p.dataset.k = key; p.replaceChildren(esc((S.type || 'この星') + (r.length ? ' 陸の主役:' : ''))); r.forEach((c, i) => { const b = esc((i ? '→ ' : '') + Sim.CLS[c].n); b.style.color = Sim.CLS[c].col; p.append(b); }); while (p.scrollWidth > p.clientWidth && p.children.length > 2) p.children[1].remove(); } // 入りきらないときは古いほうから省き、今の主役を必ず見せる
   }
@@ -408,7 +409,8 @@
   function openTitle(id) { save(); atTitle = true; if (snd) snd.hush(); $('title').hidden = false; $('app').inert = true; tiShow(id); }
   function leaveTitle() { atTitle = false; acc = 0; $('title').hidden = true; $('app').inert = false; cv.focus(); }
   function begin() {
-    if (S.step) remember(); S = Sim.create(tiPick ? starInfo(tiPick).n : ''); savedAt = null; toastQ = []; toastT = 0; start(); leaveTitle(); meet(true); save();
+    if (S.step) remember(); const drift = S.drift; S = Sim.create(tiPick ? starInfo(tiPick).n : ''); Sim.setDrift(S, drift); // 切にしたのに、星を変えるたびに入に戻ると、勝手に環境が変わって見える
+    savedAt = null; toastQ = []; toastT = 0; start(); leaveTitle(); meet(true); save();
   }
   $('ti-go').addEventListener('click', leaveTitle); $('ti-new').addEventListener('click', () => tiShow('ti-pick')); $('ti-past').addEventListener('click', () => tiShow('ti-list'));
   $('ti-zukan').addEventListener('click', openZukan); zk.addEventListener('close', tiBook); $('ti-help').addEventListener('click', openHelp);

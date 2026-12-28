@@ -68,7 +68,7 @@
     prot: { n: '原生生物', k: 2, cx: [.01, .21], hab: [0, 3], sz: .25, cap: 3, col: '#c9b18a' },
     cnid: { n: '刺胞動物', k: 2, cx: [.22, .36], hab: [0, 2.4], sz: .6, cap: 2, col: '#d7a5ee' },
     worm: { n: '環形動物', k: 2, cx: [.22, .4], hab: [0, 4], sz: .3, cap: 2, dry: [0, 0.4], cold: -15, col: '#d98880' },
-    moll: { n: '軟体動物', k: 2, cx: [.26, .66], hab: [0, 3.8], sz: .65, cap: 3, dry: [0, 0.45], cold: -15, col: '#b79be0' },
+    moll: { n: '軟体動物', k: 2, cx: [.26, .66], hab: [0, 4.15], sz: .65, cap: 3, dry: [0, 0.45], cold: -15, col: '#b79be0' },
     arth: { n: '甲殻類', k: 2, cx: [.27, .5], hab: [0, 3.2], sz: .45, cap: 4, dry: [0, 0.45], cold: -15, col: '#ef8354' },
     arac: { n: 'クモ・サソリ類', k: 2, cx: [.32, .52], hab: [3, 5], sz: .28, cap: 3, dry: [0.1, 1], cold: 5, col: '#a9826a' },
     insc: { n: '昆虫', k: 2, cx: [.34, .62], hab: [2.9, 5], sz: .28, cap: 6, dry: [0, 1], cold: 2, col: '#f0c04c', fly: 1 },
@@ -103,7 +103,7 @@
     const t = C.temp, r = C.rain, o = C.o2, w = C.sea, v = C.volc, S = smooth;
     const land = {
       amph: .22 + 1.15 * bell(t, 23, 8) * S(r, .75, 1.5), rept: .35 + .95 * bell(t, 30, 8) * (1 - .6 * S(r, .8, 1.6)), dino: .35 + bell(t, 23, 6.5) * bell(r, 1.05, .45),
-      mamm: .35 + bell(t, 8, 8), bird: .4 + .85 * S(w, .1, .6) + .35 * bell(t, 6, 10), insc: .35 + 1.05 * S(o, 23, 30) * S(t, 8, 20), arac: .35 + 1.1 * S(o, 15, 26) * (1 - S(r, .5, 1.1)),
+      mamm: .35 + bell(t, 6, 8) * (1 - .6 * S(r, 1.2, 1.6)) * (1 - .5 * S(w, .15, .5)), bird: .4 + .85 * S(w, .1, .6) + .35 * bell(t, 6, 10), insc: .35 + 1.05 * S(o, 23, 30) * S(t, 8, 20), arac: .35 + 1.1 * S(o, 15, 26) * (1 - S(r, .5, 1.1)),
       arth: .3 + .95 * S(w, .1, .5) * S(t, 12, 22), moll: .25 + 1.1 * S(r, 1.15, 1.6) * (1 - S(t, 14, 22)),
       moss: .6 + .5 * (1 - S(t, 0, 12)), fern: .5 + .75 * S(r, .8, 1.5) * S(t, 10, 20), gymn: .55 + .6 * (1 - S(t, 6, 18)) + .2 * (1 - S(r, .5, 1)), angi: .6 + .5 * bell(t, 19, 9)
     };
@@ -228,6 +228,7 @@
       e.rain += .16 * Math.sin(n / 290 + p[2]);
       e.volc += .18 * Math.sin(n / 230 + p[3]);
     }
+    const calm = { temp: e.temp, rain: e.rain, sea: e.sea, volc: e.volc }; // 隕石と噴火の一時的な寒さや暑さを除いた気候
     for (const k of s.shocks) {
       const u = (n - k.at) / k.dur, f = 1 - u;
       if (k.type === 'meteor') { e.temp -= 20 * f; e.light *= 1 - .88 * f; }
@@ -238,6 +239,7 @@
     e.temp += (s.heat || 0) + (s.civ ? s.civ.heat : 0);
     e.light = clamp(e.light, .04, 2); e.sea = clamp(e.sea, -1.2, 1.2);
     e.rain = clamp(e.rain, 0, 2.2); e.volc = clamp(e.volc, 0, 2.6); e.ray = clamp(e.ray, 0, 8);
+    e.calm = s.shocks.some(k => k.type === 'ice') ? { temp: e.temp, rain: e.rain, sea: e.sea, volc: e.volc } : calm;
     const T = e.temp;
     e.lt = BIO.map((b, h) => h ? T + b.dT : 7 + .2 * T);
     e.dry = BIO.map((b, h) => h < 3 ? 0 : clamp(b.dry + (1 - e.rain) * .35, 0, 1.2));
@@ -246,7 +248,7 @@
     s.eff = e;
     if (!s.lord) { s.lord = ['', '']; s.luck = {}; s.ext = s.flags.mind ? { mamm: 1 } : {}; s.path = []; }
     if (!s.clim) s.clim = { temp: e.temp, rain: e.rain, sea: e.sea, volc: e.volc };
-    s.clim.o2 = s.o2; s.aff = affinity(s.clim, s.luck);
+    s.clim.o2 = s.clim.o2 === undefined ? s.o2 : s.clim.o2 + (s.o2 - s.clim.o2) / 400; s.aff = affinity(s.clim, s.luck);
     return e;
   }
 
@@ -255,7 +257,7 @@
   /* 生息地 h での基礎適応度(0〜1.6 くらい) */
   function fit(g, h, s) {
     const e = s.eff;
-    const dt = (e.lt[h] - g.topt) / ((h >= 3 ? 6.5 : 8) + 7 * g.warm);
+    const dt = (e.lt[h] - g.topt) / ((h >= 3 ? 6.5 : 8) + 4.5 * g.warm);
     const dh = (BIO[h].ax - g.hab) / ((g.kind === CHEMO ? 1.15 : .75) + .8 * g.fly);
     let w = Math.exp(-dt * dt / 2) * Math.exp(-dh * dh / 2);
     const q0 = CLS[g.c].hab; if (BIO[h].ax < q0[0] - .6 || BIO[h].ax > q0[1] + .6) w *= .35;
@@ -291,7 +293,7 @@
     s.myr += pace;
     s.shocks = s.shocks.filter(k => s.step - k.at < k.dur);
     const e = computeEnv(s), sp = s.species;
-    for (const k of ['temp', 'rain', 'sea', 'volc']) s.clim[k] += (e[k] - s.clim[k]) / 140;
+    for (const k of ['temp', 'rain', 'sea', 'volc']) s.clim[k] += (e.calm[k] - s.clim[k]) / 140; // 隕石の冬まで数えると、落とすたびに寒さに強い哺乳類が有利になってしまう
 
     const B = [], ctx = []; s.mass = {}; for (const x of sp) s.mass[x.g.c] = (s.mass[x.g.c] || 0) + x.N;
     for (let h = 0; h < NH; h++) {
@@ -320,7 +322,7 @@
     }
 
     /* 増減 */
-    const next = sp.map(none), M = sp.length, grp = sp.map(x => groupOf(x.g)), like = new Float64Array(M * M); // like は2種の近さ。どの土地でも、どちらから見ても同じなので、1ステップに1回だけ計算する(0 は未計算)
+    const next = sp.map(none), M = sp.length, grp = sp.map(x => groupOf(x.g)), apt = sp.map(x => x.g.kind === HETERO && x.g.cx > .3 ? affOf(x.g, s) : 0), like = new Float64Array(M * M); // like は2種の近さ。どの土地でも、どちらから見ても同じなので、1ステップに1回だけ計算する(0 は未計算)
     for (let h = 0; h < NH; h++) {
       const live = []; for (let i = 0; i < sp.length; i++) if (sp[i].pop[h] > 0) live.push(i);
       for (const i of live) {
@@ -334,7 +336,7 @@
             const a = (g.size - o.size) / .2, b = (g.topt - o.topt) / 9, c = (g.hab - o.hab) / .8, d = ((g.loco - o.loco) + (g.fly - o.fly)) / .35, u = (g.dry - o.dry) / .3, f = (g.cx - o.cx) / .14;
             near = like[i * M + j] = like[j * M + i] = .2 + .8 * Math.exp(-(a * a + b * b + c * c + d * d + f * f + u * u) / 2);
           }
-          load += sp[j].pop[h] * (g.cx < .3 ? clamp(1 - 3.5 * (g.cx - o.cx), .2, 1.15) : clamp(1 - .9 * (g.cx - o.cx), .6, 1.15)) * (g.c === o.c ? 1 : g.cx > .3 && g.kind === HETERO ? .4 : .6) * near;
+          load += sp[j].pop[h] * (g.cx < .3 ? clamp(1 - 3.5 * (g.cx - o.cx), .2, 1.15) : clamp(1 - .9 * (g.cx - o.cx), .6, 1.15)) * (g.c === o.c ? 1 : g.cx > .3 && g.kind === HETERO ? .4 * (apt[i] && apt[j] ? clamp(apt[j] / apt[i], .35, 1.25) : 1) : .6) * near;
         }
         let w = fit(g, h, s), pred = 0;
         if (k === 3) w *= .5 + 1 / (1 + Math.exp(-2.2 * (atkOf(g) - ctx[h].def)));
@@ -353,7 +355,7 @@
     }
 
     if (s.step % 10 === 0 && s.flags.multi) thrones(s);
-    adapt(s); speciate(s); if (s.step % 20 === 0 && s.flags.lplant) radiate(s); civilize(s); cull(s); chemistry(s, B);
+    adapt(s); speciate(s); if (s.step % 20 === 0 && s.flags.lplant) { radiate(s); comeback(s); } civilize(s); cull(s); chemistry(s, B);
     if (!s.species.length) { if (!s.void) { s.void = s.step; note(s, 'dead', '沈黙の星', 'すべての生命が消えた。でも熱水はまだ湧いている……。', 0, true, 'void'); } if (s.step - s.void > 120) { s.void = 0; s.o2 = Math.min(s.o2, 6); seedLife(s); } }
     if (s.drift && s.step > 900 && s.shocks.length === 0 && Math.random() < 1 / 2300) disaster(s, pick(['meteor', 'erupt', 'ice', 'erupt', 'ice']), true);
     milestones(s); records(s);
@@ -483,9 +485,10 @@
         s.lord[land] = ''; s.fall[land] = s.step; s.avg[land] = sum; note(s, 'dead', (land ? '陸' : '海') + 'の主役が倒れた', CLS[now].n + 'の時代が終わり、席が空いた。次はだれ?', 0, true, 'lost'); continue;
       }
       if (!now && s.step - s.fall[land] < 160 && s.fall[land]) continue;
-      let top = '', best = 0; for (const c in m) { if (m[c] < 4) continue; const v = Math.pow(m[c], now ? 1 : .5) * Math.pow(A[c] || .3, 3) * (now ? 1 : Math.exp(gauss() * .35)) * (c === 'cnid' || c === 'worm' ? .7 : 1); if (v > best) { best = v; top = c; } }
+      const weary = now && A[now] < .85, few = weary ? .5 : now ? 1 : .35; // 主役に合わない気候が続くと、数が少なくても、気候に合う者が取って代われる。逆に、気候に合わない者は、数や知恵で勝っていても、気候に合う主役から席を奪えない
+      let top = '', best = 0; for (const c in m) { if (m[c] < (few < 1 ? 2 : 4) || (now && c !== now && A[now] >= .95 && A[c] < .85)) continue; const v = Math.pow(m[c], few) * Math.pow(A[c] || .3, 3) * (now ? 1 : Math.exp(gauss() * .35)) * (c === 'cnid' || c === 'worm' ? .7 : 1); if (v > best) { best = v; top = c; } }
       if (!top || top === now) { if (now && s.step - s.since[land] > 350) s.ext[now] = Math.min(.97, Math.max(s.ext[now] || CLS[now].cx[1], CLS[now].cx[1] < .86 ? 0 : .86) + .011); continue; }
-      const mine = now ? (m[now] || 0) * Math.pow(A[now], 3) : 0;
+      const mine = now ? Math.pow(m[now] || 0, few) * Math.pow(A[now], 3) : 0;
       if (now && (s.step - s.since[land] < 400 || best < mine * 1.8)) continue;
       s.lord[land] = top; s.since[land] = s.step; s.path.push([land, top, s.step, s.myr]);
       note(s, 'mile', (land ? '陸' : '海') + 'の主役は' + CLS[top].n, now ? CLS[now].n + 'に代わって栄えはじめた。' + (land && A[top] > .9 ? WHY(top) + 'が味方した。' : '') : land && A[top] > .9 ? WHY(top) + 'を味方につけて、大きな体を手に入れていく。' : 'ほかの系統より先に、大きな体の席をつかんだ。', 0, true, 'crown');
@@ -493,6 +496,18 @@
   }
 
   /* 適応放散: 生き物の少ない土地には、近い体を持つ系統が進出して、そこに合う姿の新種になる */
+  /* 主役にぴったりの気候なのに、その分類が絶えているとき、生き残っている元の分類からもう一度枝分かれさせる。
+     これがないと、環境を整えても、一度いなくなった分類は主役に戻れない */
+  const BACK = .15;
+  function comeback(s) {
+    const A = s.aff.land; let c = ''; for (const k of LANDER) if (!c || A[k] > A[c]) c = k;
+    if (!s.flags.lanimal || s.step - s.flags.lanimal < 600 || A[c] < .95 || s.lord[1] === c || s.species.some(x => x.g.c === c && x.g.hab > 2.65 && x.N > .8) || Math.random() >= BACK) return;
+    const from = BRANCH.find(b => b[1] === c)[0], q = CLS[c], kin = k => s.species.filter(x => x.g.c === k && x.N > 1), old = kin(c).length ? kin(c) : kin(from); // 海に残った仲間がいれば、そこから上陸し直す
+    if (!old.length) return;
+    let h = -1, best = 0; const x = old.reduce((a, b) => b.N > a.N ? b : a), make = j => { const g = Object.assign({}, x.g, { c, cx: Math.max(x.g.cx, (q.cx[0] + q.cx[1]) / 2), hab: BIO[j].ax, topt: s.eff.lt[j], dry: s.eff.dry[j], fly: c === 'bird' ? .5 : 0, diet: rnd(0, .3), size: .3, armor: c === 'moll' ? .6 : x.g.armor, seed: Math.floor(rnd(1e9)) }); return gate(g, s); };
+    for (let j = 3; j < NH; j++) if (s.eff.area[j] > .15 && BIO[j].ax >= q.hab[0] && BIO[j].ax <= q.hab[1]) { const w = fit(make(j), j, s); if (w > best) { best = w; h = j; } }
+    if (h < 0) return; const kid = addSpecies(s, make(h), x, makeRoot()); kid.pop[h] = 3; kid.N = kid.peak = 3; kid.pg = x.g; kid.pn = x.name;
+  }
   function radiate(s) {
     const e = s.eff; if (e.ray <= .2) return;
     for (let h = 3; h < NH; h++) {
@@ -608,13 +623,22 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     if (type === 'plague') {
       const x = s.species.filter(x => x.g.kind === HETERO).sort((a, b) => b.N - a.N)[0] || s.species.slice().sort((a, b) => b.N - a.N)[0];
       if (!x) return; x.pop = x.pop.map(n => n * .06); text = '栄えていた' + x.name + 'が、ほとんど姿を消した。';
-    } else s.shocks.push({ type, at: s.step, dur: d[2] });
+    } else s.shocks.push({ type, at: s.step, dur: d[2], own: natural ? 0 : 1 }); // own は、遊ぶ人が自分で起こした災害
     if (type === 'meteor' || type === 'erupt') for (const x of s.species) for (let h = 0; h < NH; h++) {
       const sev = (type === 'meteor' ? .9 : .55) * (h === 0 ? .25 : h >= 3 ? 1 : .75);
       x.pop[h] *= 1 - sev * clamp(.35 + .8 * x.g.size - .15 * x.g.fly, 0, 1) * rnd(.6, 1.05);
     }
     (s.marks = s.marks || []).push([s.step, d[0]]); if (s.marks.length > 30) s.marks.shift();
     note(s, 'dis', d[0], text, 0, true, 'dis'); s.fx.push({ t: type });
+  }
+
+  /* 気候のゆらぎと自然災害の入り切り。切ったら、自然に起きた災害はその場で終わらせる。自分で起こした災害は残す */
+  function setDrift(s, on) { s.drift = on; if (!on) s.shocks = s.shocks.filter(k => k.own !== 0); computeEnv(s); }
+  /* いまの環境が、つまみの値からずれている理由 */
+  const EFFECT = { meteor: '隕石の冬', erupt: '噴火の影響', ice: '氷期', flare: '宇宙線の嵐' };
+  function causes(s) {
+    const o = [...new Set(s.shocks.map(k => EFFECT[k.type]))], heat = Math.round((s.heat || 0) + (s.civ ? s.civ.heat : 0));
+    if (heat > 0) o.push('文明の熱（+' + heat + '℃）'); if (s.drift) o.push('気候のゆらぎ'); return o;
   }
 
   /* ---------- 言葉にする ---------- */
@@ -740,7 +764,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, civLv, evolve, ENDS, makeRoot, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, civLv, evolve, ENDS, makeRoot, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, setDrift, causes, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

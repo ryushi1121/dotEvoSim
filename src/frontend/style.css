@@ -20,6 +20,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 #hud dl{display:flex;gap:16px;margin-top:2px}
 #s-civ{font-size:14px;color:var(--sun)}#c-civ{font-size:14px;color:var(--sun)}
 #s-lord{font-size:14px;color:var(--sun);margin-top:3px}
+#why{margin:4px 0;font-size:13px;line-height:1.5;color:var(--sun)}
 #favor{display:flex;flex-direction:column;font-size:14px;color:var(--dim);line-height:1.5;margin:4px 0}#favor .ld{color:var(--leaf)}#favor .se{color:#5db7d8}
 #path{display:flex;gap:7px;white-space:nowrap;overflow:auto;font-size:14px;padding:0 12px 3px;color:var(--dim);scrollbar-width:none}#path span{flex:none}
 #past{list-style:none;flex:none;max-height:130px;overflow:auto;border:2px solid var(--line);background:var(--bg);padding:2px 10px;font-size:14px;color:var(--dim);scrollbar-width:thin;scrollbar-color:var(--line) transparent}#past li{padding:6px 0;border-bottom:2px dotted #2c3560}#past li:last-child{border:0}#past b{display:block;font-weight:400;color:var(--text)}#past b.mind{color:var(--sun)}
