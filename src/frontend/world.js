@@ -132,8 +132,8 @@
     const e = S.eff, y = Math.round(sm.sea); if (y !== zSea) { zSea = y; zones = Sim.zones((150 - y) / 55); zmap = Sim.zoneMap((150 - y) / 55); }
     const P = new Array(Sim.NH).fill(0); for (const x of S.species) if (x.g.kind === PHOTO && x.g.cx > .2) x.pop.forEach((v, h) => { P[h] += v; });
     for (let h = 3; h < Sim.NH; h++) cover[h] += (clamp(P[h] / (e.area[h] * 26 * Sim.BIO[h].nut + 1), 0, 1) - cover[h]) * .3;
-    const want = new Map(); let tot = 0;
-    for (const x of S.species) for (let h = 0; h < Sim.NH; h++) if (x.pop[h] > .25 && x.pop[h] > Math.max(...x.pop) * (h < 3 ? .12 : .16) && zones[h].length && fits(x.g, h)) { const n = clamp(Math.sqrt(x.pop[h]) * (x.g.cx < .22 ? 1.8 : x.g.kind === PHOTO ? 1.7 : 1.1 - .7 * x.g.size), 1, x.g.kind === PHOTO ? 14 : 8 - 5 * x.g.size); want.set(x.id + ':' + h, [x, h, n]); tot += n; }
+    const want = new Map(), wide = h => h < 2 ? zones[h].length / (zones[h].length - (W - Sim.CORE)) : 1; let tot = 0; // 沖を広げた分だけ多く見せないと、海がまばらになる
+    for (const x of S.species) for (let h = 0; h < Sim.NH; h++) if (x.pop[h] > .25 && x.pop[h] > Math.max(...x.pop) * (h < 3 ? .12 : .16) && zones[h].length && fits(x.g, h)) { const n = clamp(Math.sqrt(x.pop[h]) * (x.g.cx < .22 ? 1.8 : x.g.kind === PHOTO ? 1.7 : 1.1 - .7 * x.g.size), 1, x.g.kind === PHOTO ? 14 : 8 - 5 * x.g.size) * wide(h); want.set(x.id + ':' + h, [x, h, n]); tot += n; }
     /* 土地の広さに見合う数だけ見せる(多い種から順に) */
     for (let h = 0; h < Sim.NH; h++) {
       const L = zones[h].length, here = [...want].filter(v => v[1][1] === h && v[1][0].g.cx >= .22).sort((a, b) => b[1][0].pop[h] - a[1][0].pop[h]);

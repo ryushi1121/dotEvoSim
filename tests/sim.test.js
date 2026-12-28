@@ -97,3 +97,14 @@ test('複雑さが育ちやすくなるのは、主役でいる間の軟体動�
   s.lord = ['moll', 'dino']; assert.ok(Sim.wit(sea, s) > 0); assert.equal(Sim.wit(land, s), 0);
   assert.equal(Sim.wit({ c: 'dino', hab: 3.5 }, s), 0);
 });
+
+test('左右どちらの端も、広い画面で海底が映るだけの沖がある', () => {
+  // カメラは画面の真ん中の地面で高さを決めるので、端から画面の半分までが深い海でないと、空ばかりが映る
+  for (let i = 0; i < 440; i++) for (const x of [i, Sim.W - 1 - i]) assert.ok(Sim.terrain[x] >= 258, x + ':' + Sim.terrain[x]);
+});
+
+test('右に足した沖は、いつも深海で、すめる広さには数えない', () => {
+  for (let sea = -1.2; sea <= 1.2; sea += .1) { const m = Sim.zoneMap(sea); for (let x = Sim.CORE; x < Sim.W; x++) assert.equal(m[x], 0); }
+  const s = Sim.create(); Sim.computeEnv(s); const m = Sim.zoneMap(s.eff.sea); let deep = 0; for (let x = 0; x < Sim.CORE; x++) deep += m[x] === 0;
+  for (const h of [0, 1]) assert.equal(s.eff.area[h], deep / Sim.SX / 120);
+});

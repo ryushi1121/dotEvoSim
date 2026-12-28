@@ -4,7 +4,8 @@
 (function (root) {
   'use strict';
 
-  const SX = 1.6, W = 2800 * SX, H = 320; // SX: 世界の横の引きのばし
+  /* SX: 世界の横の引きのばし。CORE から右の沖は、画面の端まで海を映すための景色で、すめる広さには数えない（数えると海の生き物が増え、進化のつり合いが変わる） */
+  const SX = 1.6, CORE = 2800 * SX, W = 3040 * SX, H = 320;
   /* 生息地。ax:海→陸の軸での位置 dry:乾燥 dT:気温の差 nut:植物の育ちやすさ near:行き来できる隣 */
   const BIO = [
     { n: '深海', ax: 0, dry: 0, dT: 0, nut: 0, near: [1, 2] },
@@ -29,7 +30,7 @@
   /* ---------- 地形 ---------- */
   const KNOTS = [[0, 292], [120, 300], [260, 286], [330, 215], [400, 178], [480, 159], [560, 148], [640, 139], [690, 132], [705, 143], [748, 146], [766, 132], [802, 131], [814, 141], [852, 143], [868, 130],
     [950, 121], [1060, 126], [1210, 115], [1330, 111], [1450, 116], [1570, 107], [1625, 92], [1680, 60], [1712, 49], [1748, 66], [1792, 82], [1838, 58], [1854, 47], [1868, 47], [1886, 62], [1950, 88], [2010, 105],
-    [2080, 113], [2150, 104], [2220, 115], [2290, 106], [2360, 119], [2430, 135], [2500, 148], [2560, 157], [2620, 177], [2680, 216], [2740, 272], [2800, 290]].map(([x, y]) => [x * SX, y]);
+    [2080, 113], [2150, 104], [2220, 115], [2290, 106], [2360, 119], [2430, 135], [2500, 148], [2560, 157], [2620, 177], [2680, 216], [2740, 272], [2800, 290], [2880, 300], [2960, 291], [3040, 296]].map(([x, y]) => [x * SX, y]);
   const VOLC = Math.round(1861 * SX), LAKES = [[692, 764, 135], [804, 866, 133]].map(([a, b, y]) => [Math.round(a * SX), Math.round(b * SX), y]);
   const LAND = [[640, 885, 4], [885, 1230, 5], [1230, 1585, 6], [1585, 2015, 8], [2015, 2435, 7]].map(([a, b, h]) => [Math.round(a * SX), Math.round(b * SX), h]);
   const terrain = new Array(W);
@@ -220,7 +221,7 @@
     e.lt = BIO.map((b, h) => h ? T + b.dT : 7 + .2 * T);
     e.dry = BIO.map((b, h) => h < 3 ? 0 : clamp(b.dry + (1 - e.rain) * .35, 0, 1.2));
     const z = zones(e.sea);
-    e.area = z.map((a, h) => a.length / SX / (h < 3 ? 120 : 200));
+    e.area = z.map((a, h) => (a.length - (h < 2 ? W - CORE : 0)) / SX / (h < 3 ? 120 : 200));
     s.eff = e;
     if (!s.lord) { s.lord = ['', '']; s.luck = {}; s.ext = s.flags.mind ? { mamm: 1 } : {}; s.path = []; }
     if (!s.clim) s.clim = { temp: e.temp, rain: e.rain, sea: e.sea, volc: e.volc };
@@ -713,7 +714,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

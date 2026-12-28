@@ -73,7 +73,7 @@
   }, { passive: false });
 
   /* ---------- 全体地図 ---------- */
-  const map = $('map'), PLACE = [['海', 0, 330], ['浅瀬', 330, 480], ['海辺', 480, 640], ['湿地', 640, 885], ['森', 885, 1230], ['草原', 1230, 1585], ['山', 1585, 2015], ['砂漠', 2015, 2435], ['海辺', 2435, 2590], ['海', 2590, 2800]].map(([n, a, b]) => [n, a * Sim.SX, b * Sim.SX]);
+  const map = $('map'), PLACE = [['海', 0, 330], ['浅瀬', 330, 480], ['海辺', 480, 640], ['湿地', 640, 885], ['森', 885, 1230], ['草原', 1230, 1585], ['山', 1585, 2015], ['砂漠', 2015, 2435], ['海辺', 2435, 2590], ['海', 2590, 3040]].map(([n, a, b]) => [n, a * Sim.SX, b * Sim.SX]);
   let mapZ = null, mapSea = null;
   function drawMap() {
     const w = map.clientWidth; if (!w) return; const d = Math.min(2, devicePixelRatio || 1), H = 52; if (map.width !== Math.round(w * d)) { map.width = Math.round(w * d); map.height = H * d; }
