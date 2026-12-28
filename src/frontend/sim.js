@@ -143,7 +143,7 @@
 
   function create() {
     const s = {
-      v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], flags: {},
+      v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], chron: [], flags: {},
       env: { temp: 18, light: 1, sea: 0, rain: 1, volc: .5, ray: 1 }, drift: true, luck: {}, lord: ['', ''], ext: {}, path: [], ph: [rnd(6.3), rnd(6.3), rnd(6.3), rnd(6.3)],
       eff: null, shocks: [], o2: 0, iron: 1, maxCx: .02, born: 1, dead: 0, massCool: 0, counts: [], fx: []
     };
@@ -180,8 +180,8 @@
   }
   function note(s, type, title, text, id, big) {
     const e = { step: s.step, myr: s.myr, type, title, text, id: id || 0, big: !!big };
-    s.log.push(e);
-    if (s.log.length > 160) s.log.shift();
+    // 誕生と絶滅は数が多く、同じ記録に入れると大きなできごとを押し流してしまう
+    const l = big ? s.chron : s.log; l.push(e); if (l.length > (big ? 400 : 160)) l.shift();
     s.fx.push({ t: 'note', e });
   }
 
@@ -362,6 +362,14 @@
     }
   }
 
+  /* 獣や爬虫類の翼。少しずつ伸ばすと飛べないうちに損をして消えるので、鳥と同じく飛べる大きさで生まれる。
+   * WING は枝分かれ1回あたりの確率。flying は空を飛ぶなかまの数で、空の席は分類ごとに1つ */
+  const WING = .02;
+  function takeOff(g, flying, r) {
+    g.fly = 0; if (flying || g.hab <= 2.65 || isMind(g) || r >= WING) return;
+    g.fly = .5; g.size = Math.min(g.size, .3);
+  }
+
   /* 種分化: 体制(複雑さ)や栄養のとり方が変わるのは分岐のときだけ */
   function speciate(s) {
     const m = .25 + .75 * Math.min(s.eff.ray, 5);
@@ -402,7 +410,7 @@
       gate(g, s);
       if (g.c === 'mamm' || g.c === 'rept') { // 空や海へ進出できる枝は少しだけ。残りは陸で多様化する
         const kin = s.species.filter(o => o.N > 0 && o.g.c === g.c);
-        if (g.fly <= .4 || kin.filter(o => o.g.fly > .4).length >= 1) g.fly = 0;
+        takeOff(g, kin.filter(o => o.g.fly > .4).length, Math.random());
         if (g.hab <= 2.65 && kin.filter(o => o.g.hab <= 2.65).length >= 2) { home = Math.max(3, home); g.hab = BIO[home].ax; g.topt = s.eff.lt[home]; g.dry = s.eff.dry[home]; }
       }
       const same = s.species.filter(o => o.N > 0 && o.g.c === g.c);
@@ -608,13 +616,15 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     for (const t of s.tree) { up(t.g); t.at = to[t.at] === undefined ? 6 : to[t.at]; }
     s.v = 4; return s;
   }
+  /* 年表がない前の保存データから、残っている大きなできごとを移す */
+  function splitLog(s) { if (!s.chron) { s.chron = s.log.filter(e => e.big); s.log = s.log.filter(e => !e.big); } }
   function era(s) {
     const f = s.flags;
     if (f.mind) { const x = s.species.filter(x => isMind(x.g)).sort((a, b) => b.N - a.N)[0]; if (x) return { mamm: '人の時代', dino: '恐竜人の文明', rept: 'トカゲ人の文明', amph: 'カエル人の文明', bird: '話す鳥の文明', insc: '昆虫人の文明', arac: 'クモ人の文明', arth: 'カニ人の文明', moll: 'タコの文明' }[x.g.c]; }
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

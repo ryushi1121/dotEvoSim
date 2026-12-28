@@ -2,9 +2,9 @@
   'use strict';
   const $ = id => document.getElementById(id), KEY = 'dot-planet-v3', { clamp } = Sim;
   const cv = $('world'), tree = $('tree'), view = World.view;
-  let S = load() || Sim.create(), speed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
+  let S = load() || Sim.create(), speed = 1, lastSpeed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
 
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); Sim.splitLog(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
 
   /* ---------- 環境スライダー ---------- */
@@ -21,7 +21,7 @@
   $('drift').addEventListener('change', e => { S.drift = e.target.checked; Sim.computeEnv(S); });
   $('dis').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { Sim.disaster(S, d); drain(); } });
 
-  function setSpeed(v) { speed = v; for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', +b.dataset.speed === v); }
+  function setSpeed(v) { speed = v; if (v) lastSpeed = v; for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', +b.dataset.speed === v); }
   document.querySelector('.seg').addEventListener('click', e => { if (e.target.dataset.speed) setSpeed(+e.target.dataset.speed); });
   function setAuto(v) { view.auto = v; view.star = null; view.autoT = 0; if (v) { view.follow = false; } else view.z = World.homeZ(cv); $('b-auto').setAttribute('aria-pressed', v); }
   $('b-auto').addEventListener('click', () => setAuto(!view.auto));
@@ -32,9 +32,10 @@
     clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); toastQ = []; toastT = 0; start(); save();
   });
   addEventListener('keydown', e => {
+    if ($('zukan').open || e.target === $('zukan')) return; // 図鑑を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
-    else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+    else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
     else if (e.key === 'Escape') select(0);
     else if (e.target === cv && e.key.startsWith('Arrow')) { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0; view.y += e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0; }
     else if (e.key === '+' || e.key === '=') view.z++; else if (e.key === '-') view.z--;
@@ -84,7 +85,7 @@
     if (id) { const c = (alive(id) || rec(id)).g.c; if (group !== c) { group = c; $('treescroll').scrollTop = 0; } }
     drawTree(); if (id && geo && geo.rows) { const i = geo.rows.findIndex(t => t.id === id), b = $('treescroll'), y = 18 + i * geo.lh; if (i >= 0 && (y < b.scrollTop + 18 || y > b.scrollTop + b.clientHeight - 14)) b.scrollTop = y - b.clientHeight / 2; }
   }
-  function followLabel() { $('c-follow').textContent = view.follow ? '追うのをやめる' : '追いかける'; $('c-follow').setAttribute('aria-pressed', view.follow); }
+  function followLabel() { $('c-follow').textContent = view.follow ? '追うのをやめる' : '追いかける'; $('c-follow').setAttribute('aria-pressed', view.follow); $('card').classList.toggle('chase', view.follow && !!alive(view.sel)); }
   $('card-x').addEventListener('click', () => select(0));
   $('c-follow').addEventListener('click', () => { const v = !view.follow; if (v) { stopCam(); view.follow = true; view.z = Math.max(view.z, World.homeZ(cv) * 1.5); } else view.follow = false; followLabel(); });
   function pathOf(c) { const o = []; for (let k = c, i = 0; k && i < 12; k = S.cls[k] && S.cls[k].p, i++) o.unshift(Sim.CLS[k].n); return o.join(' → '); }
@@ -92,22 +93,87 @@
     const x = alive(view.sel), t = rec(view.sel); if (!x && !t) { view.sel = 0; view.follow = false; $('card').hidden = true; return; }
     const g = (x || t).g, q = Sim.CLS[g.c], h = x ? Sim.mainHab(x) : t.at;
     $('c-name').textContent = x ? x.name : t.n; $('c-cls').textContent = q.n + (Sim.sub(g) === q.n ? '' : '／' + Sim.sub(g)); $('c-cls').style.color = q.col;
-    $('c-desc').textContent = (x ? '' : '絶滅した種。') + Sim.HAB[h] + 'に' + (g.kind === Sim.PHOTO && g.cx >= .22 ? '生える・' : 'すむ・') + Sim.FOOD(g);
+    $('c-desc').textContent = (x ? '' : '絶滅した種。') + lifeOf(g, h);
     const T = g.kind === Sim.HETERO ? [['体の大きさ', g.size, '#ffd36b'], ['複雑さ', g.cx, '#c79bf2'], ['速さ', g.loco, '#5db7d8'], ['装甲', g.armor, '#b8bfcc'], ['感覚と脳', g.sense, '#8cc65a'], ['翼', g.fly, '#f2a0c0'], ['体温維持', g.warm, '#f2705a']] : [['体の大きさ', g.size, '#ffd36b'], ['複雑さ', g.cx, '#c79bf2']];
     $('c-bars').innerHTML = T.filter(v => v[1] > .02).map(([n, v, c]) => '<div class="tr"><span>' + n + '</span><i style="--w:' + Math.round(v * 100) + '%;--c:' + c + '" role="img" aria-label="' + Math.round(v * 100) + '%"></i></div>').join('');
     const p = rec(x ? x.parent : t.p), m0 = x ? x.bornMyr : t.m;
     $('c-line').textContent = '好む気温 ' + Math.round(g.topt) + '℃。' + (p ? p.n + 'から分かれて' : '生まれて') + Sim.fmt((x ? S.myr : t.e) - m0) + (x ? '。' : 'で絶滅。');
     $('c-path').textContent = pathOf(g.c); $('c-follow').hidden = $('c-slow').hidden = !x; followLabel();
   }
+  const lifeOf = (g, h) => Sim.HAB[h] + 'に' + (g.kind === Sim.PHOTO && g.cx >= .22 ? '生える・' : 'すむ・') + Sim.FOOD(g);
+  const SKY = ['#0f2140', '#23699f', '#3f94b8', '#7fb9c0', '#6f9d86', '#5f9a72', '#b5c777', '#f0d29a', '#9aa9bd', '#c9d8e8'], GROUND = ['', '', '', '#d9b877', '#5f5238', '#4f5a38', '#a47e4e', '#d8a058', '#766c69', '#eef3f5'];
   const pics = new Map();
   function portrait() {
     const x = alive(view.sel), t = x ? null : rec(view.sel); if (!x && !t) return; let s;
     if (x) s = Sprites.get(x); else { s = pics.get(t.id); if (!s) { s = Sprites.render(t.g); if (pics.size > 40) pics.clear(); pics.set(t.id, s); } }
-    const g = (x || t).g, c = $('portrait'), q = c.getContext('2d'), f = s.frames[Math.floor(performance.now() / 220) % s.frames.length], h = x ? Sim.mainHab(x) : t.at;
-    q.imageSmoothingEnabled = false; q.fillStyle = x ? ['#0f2140', '#23699f', '#3f94b8', '#7fb9c0', '#6f9d86', '#5f9a72', '#b5c777', '#f0d29a', '#9aa9bd', '#c9d8e8'][h] : '#5b5a63'; q.fillRect(0, 0, 88, 66); if (h > 2) { q.fillStyle = x ? ['', '', '', '#d9b877', '#5f5238', '#4f5a38', '#a47e4e', '#d8a058', '#766c69', '#eef3f5'][h] : '#3c3a45'; q.fillRect(0, 58, 88, 8); }
-    const k = Math.max(1, Math.min(5, Math.floor(Math.min(84 / s.w, 56 / s.h)))), fit = Math.min(1, 84 / s.w, 58 / s.h), w = Math.round(s.w * k * fit), hh = Math.round(s.h * k * fit);
-    q.drawImage(f, Math.round(44 - w / 2), h > 2 && g.fly <= .4 && g.cx >= .22 ? 60 - hh : Math.round(33 - hh / 2), w, hh);
+    const g = (x || t).g, c = $('portrait'), f = s.frames[Math.floor(performance.now() / 220) % s.frames.length], h = x ? Sim.mainHab(x) : t.at;
+    paintPic(c, f, s, g, x ? SKY[h] : '#5b5a63', h > 2 ? (x ? GROUND[h] : '#3c3a45') : '');
   }
+  function paintPic(c, f, s, g, back, ground) {
+    const q = c.getContext('2d'); q.imageSmoothingEnabled = false; q.fillStyle = back; q.fillRect(0, 0, 88, 66); if (ground) { q.fillStyle = ground; q.fillRect(0, 58, 88, 8); }
+    const k = Math.max(1, Math.min(5, Math.floor(Math.min(84 / s.w, 56 / s.h)))), fit = Math.min(1, 84 / s.w, 58 / s.h), w = Math.round(s.w * k * fit), hh = Math.round(s.h * k * fit);
+    q.drawImage(f, Math.round(44 - w / 2), ground && g.fly <= .4 && g.cx >= .22 ? 60 - hh : Math.round(33 - hh / 2), w, hh);
+  }
+
+  /* ---------- 生き物図鑑 ---------- */
+  const ZKEY = 'dot-planet-zukan', zk = $('zukan'), zpics = new Map(); let book = {}, zSel = '', zIn = '', zDirty = false;
+  function readZukan() { try { return Zukan.parse(localStorage.getItem(ZKEY)); } catch (e) { return { book: {}, broken: false }; } }
+  function loadZukan() {
+    const r = readZukan(); book = r.book;
+    if (r.broken) try { localStorage.setItem(ZKEY + '-broken', localStorage.getItem(ZKEY)); localStorage.removeItem(ZKEY); } catch (e) { /* 控えを残せなくても遊べる */ }
+  }
+  function saveZukan() {
+    book = Zukan.merge(readZukan().book, book); // 別のタブで増えた記録を消さない
+    try { localStorage.setItem(ZKEY, Zukan.stringify(book)); zDirty = false; } catch (e) { zDirty = true; }
+    $('z-error').hidden = !zDirty; zCount();
+  }
+  function zCount() { const n = Object.keys(book).length + ' / ' + Zukan.TOTAL; $('z-count').textContent = $('z-total').textContent = n; $('z-new').hidden = !Object.values(book).some(r => !r.s); }
+  function meet(old) { if ((old ? Zukan.backfill : Zukan.scan)(book, S).length) saveZukan(); }
+  function zPic(id) {
+    const r = book[id], key = r ? id : '?' + id; let p = zpics.get(key); if (p) return p;
+    const g = r ? r.g : Zukan.sample(id), s = Sprites.render(g); p = { g, s, frames: s.frames };
+    if (!r) { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = s.w; c.height = s.h; q.drawImage(s.frames[0], 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#4a5688'; q.fillRect(0, 0, s.w, s.h); p.frames = [c]; }
+    zpics.set(key, p); return p;
+  }
+  function zPaint(c, id, i) { const r = book[id], p = zPic(id); paintPic(c, p.frames[i % p.frames.length], p.s, p.g, r ? SKY[r.h] : '#11152a', r ? GROUND[r.h] : ''); }
+  function zTile(id, slot) {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), pic = slot ? Zukan.cover(book, slot.id) || slot.kinds[0] : id, r = book[pic];
+    c.width = 88; c.height = 66; c.setAttribute('aria-hidden', 'true'); t.textContent = r ? Zukan.nameOf(id) : '？？？'; b.dataset.id = id; b.className = r ? '' : 'yet'; if (!r) b.setAttribute('aria-label', 'まだ出会っていない生き物'); b.append(c, t);
+    if (r && slot && slot.kinds.length > 1) { const n = document.createElement('small'); n.textContent = Zukan.progress(book, id).join(' / '); b.append(n); }
+    if (slot ? slot.kinds.some(i => book[i] && !book[i].s) : r && !r.s) { const n = document.createElement('em'); n.textContent = 'NEW'; b.append(n); }
+    zPaint(c, pic, 0); return b;
+  }
+  /* c が空なら分類の一覧、分類なら、そのなかまの一覧 */
+  function zList(c) {
+    zIn = c; const groups = new Map(), kinds = c ? Zukan.SLOTS.find(s => s.id === c).kinds : [];
+    $('z-nav').hidden = !c; if (c) { $('z-class').textContent = Sim.CLS[c].n; $('z-class').style.color = Sim.CLS[c].col; $('z-part').textContent = Zukan.progress(book, c).join(' / '); }
+    for (const [name, id, slot] of c ? kinds.map(id => ['', id]) : Zukan.SLOTS.map(s => [s.group, s.id, s])) {
+      if (!groups.has(name)) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = name; d.className = 'z-grid'; groups.set(name, name ? [h, d] : [d]); }
+      groups.get(name).at(-1).append(zTile(id, slot));
+    }
+    $('z-list').replaceChildren(...[...groups.values()].flat()); $('z-list').scrollTop = 0;
+  }
+  const zButton = id => $('z-list').querySelector('button[data-id="' + id + '"]');
+  function zShow(id) {
+    const slot = Zukan.SLOTS.find(s => s.id === id), one = slot ? Zukan.cover(book, id) || slot.kinds[0] : id, r = book[one]; zSel = one;
+    for (const b of $('z-list').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+    $('z-name').textContent = r ? Zukan.nameOf(one) : '？？？'; $('z-name').style.color = r ? Sim.CLS[r.g.c].col : '';
+    $('z-sp').textContent = r ? r.n : 'まだ出会っていない'; $('z-when').textContent = r ? r.t + 'の' + Sim.fmt(r.m) + 'に出会った' : Zukan.hint(book, id);
+    $('z-life').textContent = r ? lifeOf(r.g, r.h) : ''; zPaint($('z-pic'), one, 0);
+  }
+  const zNext = ids => ids.find(i => book[i] && !book[i].s) || ids.find(i => book[i]) || ids[0];
+  function zPick(id) {
+    const slot = zIn ? null : Zukan.SLOTS.find(s => s.id === id);
+    if (slot && slot.kinds.length > 1 && Zukan.cover(book, id)) { zList(id); zShow(zNext(slot.kinds)); $('z-back').focus(); } else zShow(id);
+  }
+  function openZukan() {
+    if (zDirty) saveZukan(); zpics.clear(); zList(''); zk.showModal();
+    zShow(Zukan.slotOf(zNext(Zukan.SLOTS.flatMap(s => s.kinds))));
+  }
+  $('z-back').addEventListener('click', () => { const c = zIn; zList(''); zShow(c); zButton(c).focus(); });
+  $('b-zukan').addEventListener('click', openZukan); $('z-x').addEventListener('click', () => zk.close());
+  $('z-list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) zPick(b.dataset.id); });
+  zk.addEventListener('close', () => { let n = 0; for (const r of Object.values(book)) if (!r.s) { r.s = 1; n++; } if (n) saveZukan(); });
 
   /* ---------- 系統樹 ----------
    * 全体: 分類ごとの栄枯盛衰を帯の太さで表す / 分類を選ぶと、その中の種の枝分かれを表す */
@@ -165,13 +231,15 @@
 
   /* ---------- 記録とお知らせ ---------- */
   function logItem(e) {
-    const li = document.createElement('li'); li.className = e.type + (e.big ? ' big' : ''); const b = document.createElement('b'); b.textContent = e.title; li.append(b, e.text); if (e.id) li.dataset.id = e.id; return li;
+    const li = document.createElement('li'); li.className = e.type + (e.big ? ' big' : ''); const b = document.createElement('b'); b.textContent = e.title; if (e.big) { const t = document.createElement('small'); t.textContent = Sim.fmt(e.myr); li.append(t); } li.append(b, e.text); if (e.id) li.dataset.id = e.id; return li;
   }
   function drain() {
-    for (const f of S.fx) { if (f.t === 'note') { const l = $('log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > 90) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
+    for (const f of S.fx) { if (f.t === 'note') { const l = $(f.e.big ? 'chron' : 'log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > (f.e.big ? 400 : 90)) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
     S.fx.length = 0;
   }
-  $('log').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) select(+li.dataset.id); });
+  for (const l of ['chron', 'log']) $(l).addEventListener('click', e => { const li = e.target.closest('li[data-id]'), id = li && +li.dataset.id; if (id && (alive(id) || rec(id))) select(id); }); // 古い種は系統樹からも消えていることがある
+  function showLog(k) { for (const b of $('logtabs').children) { const on = b.dataset.log === k; b.setAttribute('aria-pressed', on); $(b.dataset.log).hidden = !on; } }
+  $('logtabs').addEventListener('click', e => { if (e.target.dataset.log) showLog(e.target.dataset.log); });
   function toast(dt) {
     const t = $('toast'); if ((toastT -= dt) > 0) return; if (!toastQ.length) { t.hidden = true; return; }
     const e = toastQ.shift(); t.hidden = true; t.className = e.type; t.children[0].textContent = e.title; t.children[1].textContent = e.text; void t.offsetWidth; t.hidden = false; toastT = 5;
@@ -198,17 +266,17 @@
   function remember() { if (!S.flags.multi) return; const l = readPast(); l.unshift({ t: S.type || '名もない星', m: S.myr, r: route(S).slice(-8), e: Sim.era(S), i: S.species.some(x => Sim.isMind(x.g)) }); try { localStorage.setItem(PAST, JSON.stringify(l.slice(0, 30))); } catch (e) { /* 残せなくても遊べる */ } }
   function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(o => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」'); return li; }) : [Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' })])); }
 
-  function start() { drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); }
+  function start() { drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; if (!view.follow && !view.auto) view.z = World.homeZ(cv); } }
   new ResizeObserver(() => { size(); drawTree(); }).observe($('scene'));
   function loop(t) {
     const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-    acc = Math.min(acc + dt * speed * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1) { Sim.step(S); acc--; if (performance.now() > end) { acc = 0; break; } }
-    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); toast(dt); drawMap();
+    const reading = zk.open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
+    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); if (reading) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else toast(dt); drawMap();
     if ((uiT -= dt) < 0) { uiT = .3; panel(); drawTree(); if (view.sel) card(); } if (view.sel) portrait();
     if ((saveT -= dt) < 0) { saveT = 10; save(); } requestAnimationFrame(loop);
   }
   addEventListener('pagehide', save);
-  window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) Sim.step(S); drain(); }, select };
-  size(); start(); setSpeed(1); requestAnimationFrame(loop);
+  window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) { Sim.step(S); meet(); } drain(); }, select };
+  loadZukan(); zCount(); showLog('chron'); size(); start(); setSpeed(1); requestAnimationFrame(loop);
 })();

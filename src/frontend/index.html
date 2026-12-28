@@ -38,16 +38,18 @@
       <p id="c-path"></p>
       <p id="c-slow">観察中は進化がゆっくり進む</p>
     </aside>
-    <canvas id="map" tabindex="0" aria-label="世界の全体地図。クリックした場所へ移動する"></canvas>
+    <button id="b-show" hidden>操作を表示</button>
+  </section>
+  <div id="ctl">
     <nav id="bar" aria-label="時間とカメラ">
       <div class="seg" role="group" aria-label="時間の速さ">
-        <button data-speed="0">停止</button><button data-speed="1">1倍</button><button data-speed="3">3倍</button><button data-speed="10">10倍</button>
+        <button data-speed="0">停止</button><button data-speed="0.2">0.2倍</button><button data-speed="0.5">0.5倍</button><button data-speed="1">1倍</button><button data-speed="3">3倍</button><button data-speed="10">10倍</button>
       </div>
       <button id="b-auto" aria-pressed="false">自動カメラ</button>
       <button id="b-hide" title="Hキーでも切り替え">画面だけ</button>
     </nav>
-    <button id="b-show" hidden>操作を表示</button>
-  </section>
+    <canvas id="map" tabindex="0" aria-label="世界の全体地図。クリックした場所へ移動する"></canvas>
+  </div>
 
   <section id="treebox" aria-label="系統樹">
     <header><h2>系統樹</h2><button id="t-all" hidden>全体にもどる</button><b id="t-name"></b><small id="t-help"></small></header>
@@ -56,6 +58,7 @@
   </section>
 
   <section id="panel" aria-label="環境">
+    <button id="b-zukan">生き物図鑑 <span id="z-count"></span><em id="z-new" hidden>NEW</em></button>
     <h2>環境</h2>
     <div id="sliders"></div>
     <p id="favor"></p>
@@ -65,13 +68,26 @@
       <button data-d="meteor">隕石</button><button data-d="erupt">大噴火</button><button data-d="ice">氷期</button><button data-d="flare">宇宙線</button><button data-d="plague">疫病</button>
     </div>
     <h2>できごと</h2>
-    <ol id="log"></ol>
+    <div id="logtabs" class="seg" role="group" aria-label="できごとの種類"><button data-log="chron">年表</button><button data-log="log">誕生と絶滅</button></div>
+    <ol id="chron" class="log" aria-label="年表"></ol>
+    <ol id="log" class="log" aria-label="誕生と絶滅"></ol>
     <button id="reset">新しい星ではじめる</button>
     <h2>これまでの星</h2>
     <ol id="past"></ol>
   </section>
 </main>
+<dialog id="zukan" aria-labelledby="z-title">
+  <header><h2 id="z-title">生き物図鑑</h2><span id="z-total"></span><button id="z-x" class="x" aria-label="閉じる">×</button></header>
+  <p id="z-error" role="alert" hidden>この記録は保存できていません。ブラウザの空き容量や設定を確かめてください。</p>
+  <nav id="z-nav" aria-label="図鑑の分類" hidden><button id="z-back">全体にもどる</button><b id="z-class"></b><span id="z-part"></span></nav>
+  <div id="z-list"></div>
+  <section id="z-info" aria-live="polite">
+    <canvas id="z-pic" width="88" height="66" aria-hidden="true"></canvas>
+    <div><h3 id="z-name"></h3><p id="z-sp"></p><p id="z-when"></p><p id="z-life"></p></div>
+  </section>
+</dialog>
 <script src="sim.js"></script>
+<script src="zukan.js"></script>
 <script src="sprites.js"></script>
 <script src="world.js"></script>
 <script src="ui.js"></script>
