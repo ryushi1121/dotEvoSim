@@ -203,3 +203,13 @@ test('前の版で建てすぎた家も、段階に見合う数だけに人が�
   const v = { lv: 1, sites: Array.from({ length: 12 }, (_, i) => [1500 + i * 40, 5]) };
   assert.equal(Sim.homes(v), 3); assert.equal(Sim.homes(Object.assign({}, v, { lv: 5 })), 12);
 });
+
+test('文明の段階は、その文明を持つ種だけに付く', () => {
+  const s = Sim.create(), me = settle(s, 'moll', 60);
+  assert.equal(Sim.civLv(s, me.g), 0);
+  go(s, 1); s.civ.lv = 3;
+  assert.equal(Sim.civLv(s, me.g), 3);
+  assert.equal(Sim.civLv(s, Zukan.sample('mind:squid')), 0); // 同じ軟体動物でも、イカとタコの文明は別
+  assert.equal(Sim.civLv(s, Zukan.sample('moll')), 0);
+  s.civ = null; assert.equal(Sim.civLv(s, me.g), 0);
+});

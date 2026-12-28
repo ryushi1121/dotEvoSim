@@ -708,6 +708,8 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     if (v.k === 'squid' && v.lv >= INK && !v.ink) { v.ink = 1; paint(s, mine); note(s, 'mile', 'インクリングの誕生', top.name + 'が、色あざやかなインクで街を染めはじめた。いつしか姿も変わり、インクリングと呼ばれるようになった。', top.id, true, 'ink'); }
   }
   /* 画面に出す文明の名前・段階・次の段階までの割合。文明がなければ null */
+  /* その種が今いる文明の段階。文明を持たない種は 0 */
+  const civLv = (s, g) => s.civ && isMind(g) && mindKey(g) === (s.civ.k || s.civ.c) ? s.civ.lv : 0;
   const civInfo = s => s.civ ? { name: CIV[civKey(s.civ)], stage: STAGE[s.civ.lv], rate: Math.min(99, Math.floor(s.civ.pt / NEED[s.civ.lv] * 100)) } : null;
 
   function era(s) {
@@ -717,7 +719,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, civLv, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

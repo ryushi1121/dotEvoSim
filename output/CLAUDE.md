@@ -76,6 +76,7 @@
 - `sim.js` と `zukan.js` には DOM・Canvas の処理を入れない（Node でテストできる状態を保つため）
 - 保存データの形を変えるときは、`sim.js` の `migrate` と `ui.js` の `load` を合わせて更新し、以前の星を読み込めるようにする
 - 分類（`CLS`）、なかまの名前（`sub`）、知性を持つ種（`MIND`）を変えるときは、`zukan.js` の一覧と影の見本も合わせる（ずれは `npm test` で分かる）
+- 文明の段階（`STAGE`）や知性を持つ種の体つきを増やすときは、`sprites.js` の服と道具（`DYE` / `hat` / `tool`）と `world.js` の `handLight` も合わせる
 - 星の種類（`TYPES`）を変えるときは、`zukan.js` の `STARS` と `ui.js` の `PLANET` も合わせる
 - 年表のお知らせ（`note` の印 `k`）を増やすときは、`sound.js` の `NOTE` にも音を決める（鳴らさないなら `null`。ずれは `npm test` で分かる）
 - 進化は乱数で変わるため、テストでは特定の結果ではなく、常に成り立つ条件を確かめる
@@ -117,6 +118,7 @@
     ├── sim.test.js        ← sim.js のテスト
     ├── civ.test.js        ← sim.js の文明のテスト
     ├── sound.test.js      ← sound.js のテスト
+    ├── sprites.test.js    ← sprites.js の服と道具のテスト（偽の Canvas を使う）
     └── zukan.test.js      ← zukan.js のテスト
 ```
 

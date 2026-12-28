@@ -41,14 +41,14 @@
     if (!armed) { armed = setTimeout(() => { armed = 0; e.target.textContent = '新しい星ではじめる'; }, 3500); e.target.textContent = 'もう一度押すと次の星へ'; return; }
     clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); savedAt = null; toastQ = []; toastT = 0; start(); save();
   });
-  $('b-help').addEventListener('click', () => $('help').showModal()); $('h-x').addEventListener('click', () => $('help').close());
+  const openHelp = () => { logo(); $('help').showModal(); }; $('b-help').addEventListener('click', openHelp); $('h-x').addEventListener('click', () => $('help').close());
   $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); }); // 外側の暗い所を押しても閉じる
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]') || e.target.tagName === 'DIALOG') return; // 図鑑や遊び方を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
     else if ((e.key === 'm' || e.key === 'M') && snd && !e.repeat) turn();
-    else if (e.key === '?') $('help').showModal();
+    else if (e.key === '?') openHelp();
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
     else if (e.key === 'Escape') select(0);
     else if (e.target === cv && e.key.startsWith('Arrow')) { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0; view.y += e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0; }
@@ -137,7 +137,7 @@
   const pics = new Map();
   function portrait() {
     const x = alive(view.sel), t = x ? null : rec(view.sel); if (!x && !t) return; let s;
-    if (x) s = Sprites.get(x); else { s = pics.get(t.id); if (!s) { s = Sprites.render(t.g); if (pics.size > 40) pics.clear(); pics.set(t.id, s); } }
+    if (x) s = Sprites.get(x, Sim.civLv(S, x.g)); else { s = pics.get(t.id); if (!s) { s = Sprites.render(t.g); if (pics.size > 40) pics.clear(); pics.set(t.id, s); } }
     const g = (x || t).g, c = $('portrait'), f = s.frames[Math.floor(performance.now() / 220) % s.frames.length], h = x ? Sim.mainHab(x) : t.at;
     paintPic(c, f, s, g, x ? SKY[h] : '#5b5a63', h > 2 ? (x ? GROUND[h] : '#3c3a45') : '');
   }
@@ -179,6 +179,19 @@
     const g = r ? r.g : Zukan.sample(id), s = Sprites.render(g); p = { g, s, frames: s.frames };
     if (!r) { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = s.w; c.height = s.h; q.drawImage(s.frames[0], 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#4a5688'; q.fillRect(0, 0, s.w, s.h); p.frames = [c]; }
     zpics.set(key, p); return p;
+  }
+  /* 遊び方の題字。1文字を5×7の点で持ち、2倍にして描く。下には、細胞から宇宙へ行く人までを並べる */
+  const GLYPH = { P: '1e11111e101010', I: '0e04040404040e', X: '11110a040a1111', E: '1f10101e10101f', L: '1010101010101f', S: '0f10100e01011e', T: '1f040404040404', A: '0e11111f111111' };
+  function logo() {
+    const c = $('h-logo'), q = c.getContext('2d'); if (c.dataset.done) return; c.dataset.done = 1;
+    const dot = (col, x, y, w = 1, h = 1) => { q.fillStyle = col; q.fillRect(x, y, w, h); }, sky = ['#0b0e1a', '#121736', '#1f2452', '#3a2f63', '#6b3f6b'];
+    for (let y = 0; y < 56; y++) dot(sky[Math.min(4, Math.floor((y + (y % 2 ? 1.5 : 0)) / 11.5))], 0, y, 176, 1);
+    for (let i = 0; i < 46; i++) dot(i % 5 ? '#8f9ac4' : '#fff6d0', (i * 61 + 7) % 176, (i * 29 + 3) % 40);
+    dot('#2b2140', 0, 56, 176, 8); dot('#5f9a72', 0, 56, 176, 2); for (let x = 2; x < 176; x += 7) dot('#8cc65a', x, 55);
+    const word = (col, dx, dy) => { let x = 18; for (const ch of 'PIXEL STELLA') { const g = GLYPH[ch]; if (g) for (let r = 0; r < 7; r++) { const v = parseInt(g.slice(r * 2, r * 2 + 2), 16); for (let b = 0; b < 5; b++) if (v >> (4 - b) & 1) dot(col || ['#fff6d0', '#ffe08a', '#ffd36b', '#ffb84a', '#ff9a4a', '#f2705a', '#d94f7a'][r], x + b * 2 + dx, 7 + r * 2 + dy, 2, 2); } x += g ? 12 : 8; } };
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [2, 2]]) word('#1d1730', a, b); word('', 0, 0);
+    const parade = [['prot/hunter', { size: .1 }, 0, 6], ['fish/bony', { size: .12 }, 0, 6], ['amph/newt', { size: .15 }, 0, 0], ['dino/theropod', { size: .3 }, 0, 0], ['mind:mamm', { size: .22 }, 1, 0], ['mind:mamm', { size: .22 }, 5, 0]].map(([id, look, lv, up]) => [Sprites.render(Object.assign(Zukan.sample(id), look), lv), up]);
+    const gap = (168 - parade.reduce((n, [s]) => n + s.w, 0)) / parade.length; let x = 4 + gap / 2; for (const [s, up] of parade) { q.drawImage(s.frames[0], Math.round(x), 58 - s.h - up); x += s.w + gap; }
   }
   /* 星の絵 [海, 陸, 高い所, 陸の多さ]。模様は番号から決め、いつも同じ形にする */
   const PLANET = { calm: ['#3a7fb8', '#5f9f42', '#eef3f5', .5], water: ['#23699f', '#6fae5a', '#8fd0e0', .08], sand: ['#c58a52', '#efc678', '#f7e2ae', .55], ice: ['#7fa8c9', '#eef3f5', '#ffffff', .62], jungle: ['#1f6a5c', '#2f8a3a', '#7cc04a', .72], volcano: ['#3a2a30', '#5d4540', '#ff7a2e', .6], bright: ['#5db7d8', '#e8d95a', '#fff6c8', .5], dim: ['#23294f', '#4b4a72', '#7a78a8', .5] };
