@@ -62,7 +62,7 @@
   </section>
 
   <section id="panel" aria-label="環境">
-    <button id="b-zukan">生き物図鑑 <span id="z-count"></span><em id="z-new" hidden>NEW</em></button>
+    <div id="books"><button id="b-zukan">生き物図鑑 <span id="z-count"></span><em id="z-new" hidden>NEW</em></button><button id="b-help">遊び方</button></div>
     <h2>環境</h2>
     <div id="sliders"></div>
     <p id="favor"></p>
@@ -90,6 +90,42 @@
     <canvas id="z-pic" width="88" height="66" aria-hidden="true"></canvas>
     <div><h3 id="z-name"></h3><p id="z-sp"></p><p id="z-when"></p><p id="z-life"></p></div>
   </section>
+</dialog>
+<dialog id="help" aria-labelledby="h-title">
+  <header><h2 id="h-title">遊び方</h2><button id="h-x" class="x" aria-label="閉じる">×</button></header>
+  <div id="h-body" tabindex="0" role="region" aria-labelledby="h-title">
+    <p>生き物は、放っておいても自分で進化していく。環境を変えながら、どんな星になるかを眺めよう。</p>
+    <h3>はじめに</h3>
+    <ol>
+      <li><b>時間を速める</b>最初は小さな細胞だけ。3倍や10倍にすると、早く変化が見られる。</li>
+      <li><b>環境を変える</b>気温や雨のつまみを動かすと、「いまの環境に向くのは」に出る生き物が変わる。</li>
+      <li><b>生き物を調べる</b>気になる生き物を押すと、特徴や祖先が分かる。見ている間は、進化がゆっくりになる。</li>
+      <li><b>図鑑を集める</b>出会った生き物は、図鑑に自動で載る。新しい星を始めても消えない。</li>
+    </ol>
+    <h3>画面の操作</h3>
+    <dl>
+      <dt>ドラッグ</dt><dd>見る場所を動かす</dd>
+      <dt>ホイール、ピンチ</dt><dd>拡大・縮小</dd>
+      <dt>全体地図を押す</dt><dd>その場所へ移動</dd>
+      <dt>自動カメラ</dt><dd>できごとのあった生き物を、自動で映す</dd>
+      <dt>画面だけ</dt><dd>ボタンを隠して、世界だけを眺める</dd>
+      <dt>音</dt><dd>効果音を切・小・大で切り替える</dd>
+    </dl>
+    <div class="keys">
+      <h3>キーボード</h3>
+      <dl>
+        <dt><kbd>スペース</kbd></dt><dd>時間の停止・再開</dd>
+        <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>拡大・縮小</dd>
+        <dt><kbd>矢印</kbd></dt><dd>見る場所を動かす（世界を一度押してから）</dd>
+        <dt><kbd>H</kbd></dt><dd>ボタンを隠す・戻す</dd>
+        <dt><kbd>M</kbd></dt><dd>音を切り替える</dd>
+        <dt><kbd>Esc</kbd></dt><dd>生き物のカードや、この画面を閉じる</dd>
+        <dt><kbd>?</kbd></dt><dd>この画面を開く</dd>
+      </dl>
+    </div>
+    <h3>保存について</h3>
+    <p>星と図鑑は、このブラウザの中に自動で保存される。サイトデータを消すと、どちらも消えてしまう。</p>
+  </div>
 </dialog>
 <script src="sim.js"></script>
 <script src="zukan.js"></script>

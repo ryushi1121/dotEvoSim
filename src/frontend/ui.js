@@ -41,11 +41,14 @@
     if (!armed) { armed = setTimeout(() => { armed = 0; e.target.textContent = '新しい星ではじめる'; }, 3500); e.target.textContent = 'もう一度押すと次の星へ'; return; }
     clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); savedAt = null; toastQ = []; toastT = 0; start(); save();
   });
+  $('b-help').addEventListener('click', () => $('help').showModal()); $('h-x').addEventListener('click', () => $('help').close());
+  $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); }); // 外側の暗い所を押しても閉じる
   addEventListener('keydown', e => {
-    if ($('zukan').open || e.target === $('zukan')) return; // 図鑑を見ている間に、うしろの星を動かさない
+    if (document.querySelector('dialog[open]') || e.target.tagName === 'DIALOG') return; // 図鑑や遊び方を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
     else if ((e.key === 'm' || e.key === 'M') && snd && !e.repeat) turn();
+    else if (e.key === '?') $('help').showModal();
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
     else if (e.key === 'Escape') select(0);
     else if (e.target === cv && e.key.startsWith('Arrow')) { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0; view.y += e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0; }
@@ -360,8 +363,8 @@
   new ResizeObserver(() => { const h = $('hud'); if (h.offsetHeight) $('scene').style.setProperty('--hud', h.offsetTop + h.offsetHeight + 'px'); }).observe($('hud')); // 文明の行が出ると高さが変わるので、小さなカードの位置を合わせる
   function loop(t) {
     const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-    const reading = zk.open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
-    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); World.cues.splice(0).forEach(hear); if (loud !== 'off' && snd.ready) snd.run(mix.tick(t / 1000, speed)); if (reading) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else toast(dt); drawMap();
+    const reading = zk.open || $('help').open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
+    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); World.cues.splice(0).forEach(hear); if (loud !== 'off' && snd.ready) snd.run(mix.tick(t / 1000, speed)); if (zk.open) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else if (!reading) toast(dt); drawMap();
     if ((uiT -= dt) < 0) { uiT = .3; panel(); drawTree(); if (view.sel) card(); } if (view.sel) portrait();
     if ((saveT -= dt) < 0) { saveT = 10; save(); } requestAnimationFrame(loop);
   }
