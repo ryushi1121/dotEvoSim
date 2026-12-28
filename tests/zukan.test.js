@@ -15,11 +15,11 @@ test('枠は全分類と知性を持つ種の全種類に対応する', () => {
   assert.deepEqual(Zukan.SLOTS.map(s => s.id).sort(), want.sort());
 });
 
-test('集める対象は、なかま 80 と知性 9 の合計 89', () => {
-  const ids = Zukan.SLOTS.flatMap(s => s.kinds);
-  assert.equal(Zukan.TOTAL, 89);
-  assert.equal(ids.length, 89);
-  assert.equal(new Set(ids).size, 89);
+test('集める対象は、なかま 81 と知性 10 の合計 91', () => {
+  const ids = Zukan.shown({}).flatMap(s => s.kinds);
+  assert.equal(Zukan.TOTAL, 91);
+  assert.equal(ids.length, 91);
+  assert.equal(new Set(ids).size, 91);
 });
 
 test('個体数が 0.8 以上になってから登録する', () => {
@@ -167,4 +167,91 @@ test('実際に星を進めると図鑑が埋まり、保存データも正し�
   }
   for (const id of ['bact', 'cyan', 'prot']) assert.ok(Zukan.progress(book, id)[0], id);
   assert.deepEqual(Zukan.parse(Zukan.stringify(book)).book, book);
+});
+
+/* ---------- 星の種類 ---------- */
+const on = (type, list, tree) => ({ ...state(list, tree), type });
+
+test('星の種類の一覧が、sim.js の種類と一致する', () => {
+  assert.deepEqual(Zukan.STARS.map(s => s.n), Sim.TYPES.map(t => t[0]));
+  assert.equal(new Set(Zukan.STARS.map(s => s.id)).size, 8);
+  for (const s of Zukan.STARS) assert.equal(Zukan.starOf(s.n), s.id);
+  assert.equal(Zukan.starOf('名もない星'), ''); assert.equal(Zukan.starOf(undefined), '');
+});
+
+test('星の種類ごとに、最初の出会いを分けて残す', () => {
+  const stars = {};
+  assert.equal(Zukan.visit(stars, on('水の星', [species('fish/bony', 3, '水の魚')])), true);
+  assert.equal(Zukan.visit(stars, on('水の星', [species('fish/bony', 3, '次の魚')])), false, '変わらなければ保存しない');
+  assert.equal(Zukan.visit(stars, on('氷の星', [species('fish/bony', 3, '氷の魚'), species('fern/fern', .5)])), true);
+  assert.equal(stars.water['fish/bony'].n, '水の魚'); assert.equal(stars.ice['fish/bony'].n, '氷の魚');
+  assert.deepEqual(Object.keys(stars.ice), ['fish/bony']); assert.deepEqual(Object.keys(stars).sort(), ['ice', 'water']);
+});
+
+test('生き物に出会う前でも、訪れた星として残る', () => {
+  const stars = {};
+  assert.equal(Zukan.visit(stars, on('砂の星', [])), true); assert.deepEqual(stars, { sand: {} });
+  assert.equal(Zukan.visit(stars, on('知らない星', [species('fish/bony', 3)])), false); assert.deepEqual(stars, { sand: {} });
+});
+
+test('遊びかけの星では、絶滅した種も星の記録に拾う', () => {
+  const stars = {}, r = { g: { ...Zukan.sample('cnid/jelly') }, n: '昔のクラゲ', m: 900, at: 2, s: [10, 4] };
+  Zukan.visit(stars, on('水の星', [], [r]), true); assert.equal(stars.water['cnid/jelly'].n, '昔のクラゲ');
+});
+
+test('星の記録がないときは、図鑑とこれまでの星から作る', () => {
+  const book = {}; Zukan.scan(book, on('水の星', [species('fish/bony', 3)])); Zukan.scan(book, on('名もない星', [species('fern/fern', 3)]));
+  const stars = Zukan.seedStars(book, ['氷の星', '名もない星', undefined]);
+  assert.deepEqual(Object.keys(stars).sort(), ['ice', 'water']); assert.deepEqual(Object.keys(stars.water), ['fish/bony']); assert.deepEqual(stars.ice, {});
+  assert.equal(book['fish/bony'].s, 0, '元の図鑑は変えない');
+});
+
+test('星の記録を保存して読み直せる。おかしいものだけ捨てる', () => {
+  const stars = {}; Zukan.visit(stars, on('水の星', [species('fish/bony', 3), species('mamm/deer', 3)])); Zukan.visit(stars, on('砂の星', []));
+  assert.deepEqual(Zukan.parseStars(Zukan.stringifyStars(stars)), { stars, broken: false });
+  const raw = JSON.parse(Zukan.stringifyStars(stars));
+  raw.p.unknown = {}; raw.p.constructor = {}; raw.p.ice = null; raw.p.water['mamm/deer'].g.size = 1e6;
+  assert.deepEqual(Zukan.parseStars(JSON.stringify(raw)), { stars: { water: { 'fish/bony': stars.water['fish/bony'] }, sand: {} }, broken: false });
+  for (const t of ['', '{', 'null', '[]', '{"v":1}', '{"p":[]}']) assert.deepEqual(Zukan.parseStars(t), { stars: {}, broken: true }, t);
+});
+
+test('2つの星の記録を合わせると、先にある記録が残る', () => {
+  const a = {}, b = {}; Zukan.visit(a, on('水の星', [species('fish/bony', 3, '先')]));
+  Zukan.visit(b, on('水の星', [species('fish/bony', 3, '後'), species('fern/fern', 3)])); Zukan.visit(b, on('氷の星', []));
+  const m = Zukan.mergeStars(a, b);
+  assert.equal(m.water['fish/bony'].n, '先'); assert.ok(m.water['fern/fern']); assert.deepEqual(m.ice, {});
+  assert.deepEqual(Object.keys(a), ['water']); assert.equal(Object.keys(a.water).length, 1, '元の記録は変えない');
+});
+
+test('すべての星のすべての枠が埋まっても、保存できる大きさに収まる', () => {
+  const stars = {}; for (const s of Zukan.STARS) stars[s.id] = {};
+  for (const slot of Zukan.SLOTS) for (const id of slot.kinds) for (const s of Zukan.STARS) stars[s.id][id] = { n: 'ディノネクバトス', g: { ...Zukan.sample(id), topt: 18.123456789012345, size: .123456789012345678, dry: .4567890123456789, hue: 123.45678901234567, sense: .7654321098765432 }, h: 4, m: 1820.5000000001, t: s.n, s: 1 };
+  assert.ok(Zukan.stringifyStars(stars).length < 600 * 1024);
+});
+
+/* ---------- イカとタコ ---------- */
+test('イカとタコを別のなかまとして登録し、知性を持つイカとタコも分ける', () => {
+  const book = {};
+  assert.deepEqual(Zukan.scan(book, state([species('moll/squid', 3), species('moll/octopus', 3), species('mind:squid', 3), species('mind:moll', 3)])), ['moll/squid', 'moll/octopus', 'mind:squid', 'mind:moll']);
+  assert.equal(Sim.sub(book['moll/squid'].g), 'イカのなかま'); assert.equal(Sim.sub(book['moll/octopus'].g), 'タコのなかま');
+  assert.equal(Sim.sub(book['mind:squid'].g), '知恵を持つイカ'); assert.equal(Sim.sub(book['mind:moll'].g), '知恵を持つタコ');
+});
+
+test('イカとタコを分ける前の記録を、姿に合うほうへ移す', () => {
+  const r = id => ({ n: id, g: Zukan.sample(id), h: 1, m: 900, t: '水の星', s: 1 });
+  const e = { 'moll/squid': r('moll/octopus'), 'mind:moll': r('mind:squid') };
+  assert.deepEqual(Object.keys(Zukan.parse(JSON.stringify({ v: 2, e })).book).sort(), ['mind:squid', 'moll/octopus']);
+  assert.deepEqual(Object.keys(Zukan.parseStars(JSON.stringify({ v: 1, p: { water: e } })).stars.water).sort(), ['mind:squid', 'moll/octopus']);
+  const same = { 'moll/squid': r('moll/squid'), 'mind:moll': r('mind:moll') };
+  assert.deepEqual(Object.keys(Zukan.parse(JSON.stringify({ v: 2, e: same })).book).sort(), ['mind:moll', 'moll/squid']);
+  assert.deepEqual(Zukan.parse(JSON.stringify({ v: 2, e: { 'fish/bony': r('moll/octopus') } })).book, {});
+});
+
+test('インクリングは隠し枠で、出会うまで一覧にも総数にも出さない', () => {
+  const book = {}, ids = () => Zukan.shown(book).map(s => s.id);
+  assert.ok(!ids().includes('mind:ink')); assert.equal(Zukan.total(book), 91);
+  Zukan.scan(book, state([species('mind:squid', 3)])); assert.ok(!ids().includes('mind:ink'));
+  assert.deepEqual(Zukan.scan(book, state([species('mind:ink', 3)])), ['mind:ink']);
+  assert.ok(ids().includes('mind:ink')); assert.equal(Zukan.total(book), 92); assert.equal(Zukan.nameOf('mind:ink'), 'インクリング');
+  assert.ok(Zukan.parse(Zukan.stringify(book)).book['mind:ink'], '読み直しても残る');
 });

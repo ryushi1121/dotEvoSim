@@ -30,7 +30,7 @@
     insc: [['dragonfly', 'トンボのなかま', {}], ['beetle', '甲虫のなかま', { armor: .5 }], ['ant', 'アリのなかま', { fly: 0 }], ['bigdragonfly', '巨大トンボのなかま', { size: .6 }], ['bigbeetle', '巨大甲虫のなかま', { size: .6, armor: .5, fly: 0 }], ['bigant', '巨大アリのなかま', { size: .6, fly: 0 }]],
     arac: [['spider', 'クモのなかま', {}], ['scorpion', 'サソリのなかま', { tail: .8, hab: 4.5, dry: .95 }], ['bigspider', '巨大クモのなかま', { size: .55 }], ['bigscorpion', '巨大サソリのなかま', { size: .55, tail: .8, hab: 4.5, dry: .95 }]],
     arth: [['crab', 'カニのなかま', {}], ['trilobite', '三葉虫のなかま', { cx: .3 }], ['shrimp', 'エビのなかま', { neck: .8, hab: 1 }], ['landcrab', '陸ガニのなかま', { hab: 3.1 }], ['bigcrab', '巨大ガニ', { size: .7 }]],
-    moll: [['ammonite', 'アンモナイトのなかま', {}], ['seasnail', '巻貝のなかま', { neck: .3 }], ['squid', 'イカ・タコのなかま', { cx: .55 }], ['snail', 'カタツムリのなかま', { cx: .4, hab: 3.5, size: .3 }], ['bigsnail', '巨大カタツムリ', { cx: .6, hab: 3.5, size: .64 }], ['walker', '陸を歩くタコ', { cx: .7, hab: 3.5 }]],
+    moll: [['ammonite', 'アンモナイトのなかま', {}], ['seasnail', '巻貝のなかま', { neck: .3 }], ['squid', 'イカのなかま', { cx: .55, tail: .8 }], ['octopus', 'タコのなかま', { cx: .55, tail: .2 }], ['snail', 'カタツムリのなかま', { cx: .4, hab: 3.5, size: .3 }], ['bigsnail', '巨大カタツムリ', { cx: .6, hab: 3.5, size: .64 }], ['walker', '陸を歩くイカ・タコ', { cx: .7, hab: 3.5 }]],
     worm: [['rag', 'ゴカイのなかま', {}], ['earth', 'ミミズのなかま', { hab: 3.5 }]],
     cnid: [['jelly', 'クラゲのなかま', {}]],
     angi: [['tree', '花の咲く木', {}], ['flower', '草花', { size: .3 }], ['acacia', 'アカシアのなかま', { hab: 4.3, dry: .55 }], ['meadow', '草原の草花', { size: .3, hab: 4.3, dry: .55 }], ['cactus', 'サボテンのなかま', { size: .4, hab: 4.5, dry: .95 }], ['birch', 'シラカバのなかま', { topt: 5, hab: 4.7, dry: .5 }], ['alpine', '高山の花', { size: .25, topt: 5, hab: 4.7, dry: .5 }]],
@@ -46,15 +46,18 @@
   const plain = group => c => ({ id: c, c, mind: false, group, kinds: KINDS[c].map(k => c + '/' + k[0]) });
   const SLOTS = [
     ...ANIMAL.map(plain('動物')), ...OTHER.map(plain('植物・微生物')),
-    ...ANIMAL.filter(c => MIND[c]).map(c => ({ id: 'mind:' + c, c, mind: true, group: '知性を持つもの', kinds: ['mind:' + c] }))
+    ...ANIMAL.filter(c => MIND[c]).map(c => ({ id: 'mind:' + c, c, mind: true, group: '知性を持つもの', kinds: ['mind:' + c] })),
+    { id: 'mind:squid', c: 'moll', mind: true, group: '知性を持つもの', kinds: ['mind:squid'] },
+    { id: 'mind:ink', c: 'moll', mind: true, hidden: true, group: '知性を持つもの', kinds: ['mind:ink'] } // 隠し枠。出会うまでは、枠があることも見せない
   ];
   const slots = new Map(SLOTS.map(s => [s.id, s])), items = new Map(), byName = new Map();
-  for (const s of SLOTS) if (s.mind) items.set(s.id, { c: s.c, mind: true, n: MIND[s.c], look: s.c === 'moll' ? { hab: 3.5 } : s.c === 'arth' ? { hab: 3.1 } : s.c === 'bird' ? { fly: .6 } : {} });
+  for (const s of SLOTS) if (s.mind) items.set(s.id, { c: s.c, mind: true, n: MIND[s.id.slice(5)], look: s.c === 'moll' ? Object.assign({ hab: 3.5, tail: s.id === 'mind:moll' ? .2 : .8 }, s.hidden ? { ink: 1 } : {}) : s.c === 'arth' ? { hab: 3.1 } : s.c === 'bird' ? { fly: .6 } : {} });
     else KINDS[s.c].forEach(([, n, look], i) => { items.set(s.kinds[i], { c: s.c, mind: false, n, look }); byName.set(s.c + ' ' + n, s.kinds[i]); });
-  const TOTAL = items.size;
+  const HIDDEN = SLOTS.filter(s => s.hidden), TOTAL = items.size - HIDDEN.length;
+  const shown = book => SLOTS.filter(s => !s.hidden || book[s.id]), total = book => TOTAL + HIDDEN.filter(s => book[s.id]).length;
   const nameOf = id => items.has(id) ? items.get(id).n : CLS[slots.get(id).c].n;
   const slotOf = id => slots.has(id) ? id : items.get(id).c;
-  const idOf = g => Sim.isMind(g) ? 'mind:' + g.c : byName.get(g.c + ' ' + Sim.sub(g)) || '';
+  const idOf = g => Sim.isMind(g) ? 'mind:' + Sim.nameKey(g) : byName.get(g.c + ' ' + Sim.sub(g)) || '';
   function sample(id) {
     const { c, mind, look } = items.get(id) || items.get(slots.get(id).kinds[0]);
     return Object.assign({}, PLAIN, LOOK[c], mind ? WISE : {}, look, { c, kind: CLS[c].k });
@@ -80,6 +83,26 @@
     return got;
   }
 
+  /* ---------- 星の種類 ----------
+     星の種類 → その種類の星での図鑑。中身は図鑑と同じ形なので、progress や cover もそのまま使える。
+     空の図鑑は「訪れたが、まだ何にも出会っていない」しるし */
+  const STARS = [['calm', 'おだやかな星'], ['water', '水の星'], ['sand', '砂の星'], ['ice', '氷の星'], ['jungle', '密林の星'], ['volcano', '火山の星'], ['bright', 'まぶしい星'], ['dim', 'うす暗い星']].map(([id, n]) => ({ id, n }));
+  const starOf = name => { const s = STARS.find(s => s.n === name); return s ? s.id : ''; };
+  /* 記録が増えたら true。NEW の印は全体の図鑑だけで使うので、こちらは見たものとして残す */
+  function visit(stars, s, old) {
+    const id = starOf(s.type); if (!id) return false;
+    const first = !stars[id], b = stars[id] || (stars[id] = {}), got = (old ? backfill : scan)(b, s);
+    for (const i of got) b[i].s = 1;
+    return first || got.length > 0;
+  }
+  /* 星の種類を記録する前から遊んでいる場合。図鑑には最初に出会った星しか残っていないので、分かる分だけ移す */
+  function seedStars(book, names) {
+    const o = {};
+    for (const k in book) { const id = starOf(book[k].t); if (id) (o[id] = o[id] || {})[k] = Object.assign({}, book[k], { s: 1 }); }
+    for (const n of names) { const id = starOf(n); if (id && !o[id]) o[id] = {}; }
+    return o;
+  }
+
   /* ---------- 読み書き ---------- */
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const RATIO = ['cx', 'size', 'dry', 'diet', 'loco', 'armor', 'sense', 'fly', 'warm', 'neck', 'tail', 'bulk', 'crest', 'pat', 'legs'], FREE = ['topt', 'hue', 'hue2', 'seed'];
@@ -93,14 +116,19 @@
     if (text === null) return { book: {}, broken: false };
     let d; try { d = JSON.parse(text); } catch (e) { return { book: {}, broken: true }; }
     if (!isObj(d) || !isObj(d.e)) return { book: {}, broken: true };
+    return { book: records(d.e, d.v === 1), broken: false };
+  }
+  /* イカとタコを分ける前は同じ枠だったので、遺伝子に合うほうへ移す */
+  const SPLIT = { 'moll/squid': 'moll/octopus', 'mind:moll': 'mind:squid' };
+  function records(e, v1) {
     const book = {};
-    for (const key of Object.keys(d.e)) {
-      const r = d.e[key]; if (!valid(r)) continue;
-      const id = idOf(r.g), old = d.v === 1 && key === r.g.c && !Sim.isMind(r.g); // 前の形式は分類ごとに1件だったので、遺伝子からなかまを決める
-      if (!id || (id !== key && !old)) continue;
+    for (const key of Object.keys(e)) {
+      const r = e[key]; if (!valid(r)) continue;
+      const id = idOf(r.g), old = v1 && key === r.g.c && !Sim.isMind(r.g); // 前の形式は分類ごとに1件だったので、遺伝子からなかまを決める
+      if (!id || (id !== key && !old && SPLIT[key] !== id)) continue;
       const { n, g, h, m, t, s } = r; book[id] = { n, g, h, m, t, s: s ? 1 : 0 };
     }
-    return { book, broken: false };
+    return book;
   }
   const stringify = book => JSON.stringify({ v: 2, e: book });
   /* 別のタブの記録と合わせる。a にある記録を優先する */
@@ -108,6 +136,15 @@
     const o = {}; for (const id of items.keys()) { const x = a[id] || b[id]; if (x) o[id] = Object.assign({}, x, { s: (a[id] && a[id].s) || (b[id] && b[id].s) ? 1 : 0 }); }
     return o;
   }
+
+  function parseStars(text) {
+    let d; try { d = JSON.parse(text); } catch (e) { d = null; }
+    if (!isObj(d) || !isObj(d.p)) return { stars: {}, broken: true };
+    const stars = {}; for (const { id } of STARS) if (Object.hasOwn(d.p, id) && isObj(d.p[id])) stars[id] = records(d.p[id], false);
+    return { stars, broken: false };
+  }
+  const stringifyStars = stars => JSON.stringify({ v: 1, p: stars });
+  function mergeStars(a, b) { const o = {}; for (const { id } of STARS) if (a[id] || b[id]) o[id] = merge(a[id] || {}, b[id] || {}); return o; }
 
   /* ---------- ヒント ---------- */
   const EARLY = { bact: '星に最初に生まれる命。', cyan: '太陽の光を食べはじめた、小さな命。', prot: '酸素がたまりはじめると現れる、小さな命。' };
@@ -128,7 +165,7 @@
     return home.n + 'のあたり。' + (w.length ? w.join('・') + '。' : '') + (g.size > q.sz || g.cx > q.cx[1] ? '主役の座についた系統に現れる。' : '');
   }
 
-  const Zukan = { SLOTS, TOTAL, nameOf, slotOf, progress, cover, sample, scan, backfill, parse, stringify, merge, hint };
+  const Zukan = { SLOTS, TOTAL, shown, total, nameOf, slotOf, progress, cover, sample, scan, backfill, parse, stringify, merge, hint, STARS, starOf, visit, seedStars, parseStars, stringifyStars, mergeStars };
   root.Zukan = Zukan;
   if (typeof module !== 'undefined') module.exports = Zukan;
 })(typeof window !== 'undefined' ? window : globalThis);

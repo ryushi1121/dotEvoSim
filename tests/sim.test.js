@@ -89,3 +89,11 @@ test('年表がない前の保存データは、残っている記録から年�
   Sim.splitLog(s);
   assert.deepEqual(s.chron, [big, big], '2回目は何も変えない');
 });
+
+test('複雑さが育ちやすくなるのは、主役でいる間の軟体動物だけ', () => {
+  const s = Sim.create(), land = { c: 'moll', hab: 3.5 }, sea = { c: 'moll', hab: 1 };
+  assert.equal(Sim.wit(land, s), 0); assert.equal(Sim.wit(sea, s), 0);
+  s.lord = ['', 'moll']; assert.ok(Sim.wit(land, s) > 0); assert.equal(Sim.wit(sea, s), 0, '主役の座は陸と海で別');
+  s.lord = ['moll', 'dino']; assert.ok(Sim.wit(sea, s) > 0); assert.equal(Sim.wit(land, s), 0);
+  assert.equal(Sim.wit({ c: 'dino', hab: 3.5 }, s), 0);
+});

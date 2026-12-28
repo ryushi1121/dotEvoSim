@@ -84,9 +84,15 @@
     ['prot', 'cnid', .18, 0], ['prot', 'worm', .19, 0], ['worm', 'moll', .27, 0], ['worm', 'arth', .29, 0], ['worm', 'fish', .31, 0], ['arth', 'arac', .36, 3], ['arth', 'insc', .38, 3],
     ['fish', 'amph', .43, 2], ['amph', 'rept', .54, 3], ['rept', 'dino', .63, 3], ['rept', 'mamm', .66, 3], ['dino', 'bird', .73, 3]
   ];
-  const MIND = { mamm: '道具を使う霊長類', dino: '知恵を持つ恐竜人', rept: '知恵を持つトカゲ人', amph: '知恵を持つカエル人', bird: 'ことばを話す鳥', insc: '都市をつくる昆虫人', arac: '網で語るクモ人', arth: '道具を使うカニ人', moll: '知恵を持つタコ' };
+  const MIND = { mamm: '道具を使う霊長類', dino: '知恵を持つ恐竜人', rept: '知恵を持つトカゲ人', amph: '知恵を持つカエル人', bird: 'ことばを話す鳥', insc: '都市をつくる昆虫人', arac: '網で語るクモ人', arth: '道具を使うカニ人', moll: '知恵を持つタコ', squid: '知恵を持つイカ', ink: 'インクリング' }; // squid と ink は分類ではなく、軟体動物のうちのイカ
   const isMind = g => g.cx > .9 && g.sense > .72 && !!MIND[g.c] && (g.hab > 2.65 ? g.fly < .4 || g.c === 'bird' : g.c === 'moll' || g.c === 'arth');
   const isCeph = g => g.c === 'moll' && g.cx > (g.hab < 2.65 ? .4 : .66);
+  /* イカとタコは、同じ軟体動物の中の体つきの違い。知性の呼び名と文明は mindKey で分ける */
+  const isSquid = g => isCeph(g) && g.tail >= .5, mindKey = g => isSquid(g) ? 'squid' : g.c;
+  /* インクリングは、文明が INK の段階まで進んだイカ。遺伝子だけでは決まらないので、しるし(ink)を付けて子孫にも伝える */
+  const INK = 3, isInk = g => !!g.ink && isSquid(g) && isMind(g), nameKey = g => isInk(g) ? 'ink' : mindKey(g);
+  /* 枝分かれのたびにイカとタコが入れ替わると不自然なので、たいていは親の体つきを受けつぐ */
+  function keepArms(g, p) { if (isCeph(p) && (g.tail >= .5) !== (p.tail >= .5) && (isMind(p) || Math.random() < .85)) g.tail = p.tail; }
 
   /* ---------- 気候ごとの得意・不得意 ----------
      長い目で見た気候 C が、どの分類に味方するか(1 が普通)。luck は星ごとの偶然 */
@@ -111,6 +117,10 @@
   const promise = (c, A) => Math.max(A[c] || 1, ...BRANCH.filter(b => b[0] === c && c !== 'arth').map(b => .85 * promise(b[1], A)).filter(v => A[c]));
   const affOf = (g, s) => (g.hab > 2.65 ? s.aff.land : s.aff.sea)[g.c] || 1;
   const isLord = (g, s) => s.lord[g.hab > 2.65 ? 1 : 0] === g.c;
+  /* 軟体動物は体が単純なところから始まるので、主役の座を守っても知性に届く前に星が終わってしまう。
+   * 主役でいる間だけ、枝分かれのたびに複雑さが WIT ずつ余分に育つ。
+   * また、席が埋まると枝分かれが止まってしまうので、より複雑な新種なら、栄えている種にも RENEW ステップで取って代われる */
+  const WIT = .03, RENEW = 220, wit = (g, s) => g.c === 'moll' && isLord(g, s) ? WIT : 0;
   function capOf(c, s) { // 主役でも席は 8 種まで。日陰の分類にも数種ぶんの席を残す
     const q = CLS[c]; if (q.k !== HETERO || c === 'prot') return Math.max(1, Math.round(q.cap * (q.k === PHOTO && s.aff.land[c] ? clamp(s.aff.land[c] * 1.15, .5, 1.3) : 1)));
     const a = Math.max(LANDER.includes(c) ? s.aff.land[c] : 0, SWIMMER.includes(c) ? s.aff.sea[c] : 0);
@@ -145,7 +155,8 @@
     const s = {
       v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], chron: [], flags: {},
       env: { temp: 18, light: 1, sea: 0, rain: 1, volc: .5, ray: 1 }, drift: true, luck: {}, lord: ['', ''], ext: {}, path: [], ph: [rnd(6.3), rnd(6.3), rnd(6.3), rnd(6.3)],
-      eff: null, shocks: [], o2: 0, iron: 1, maxCx: .02, born: 1, dead: 0, massCool: 0, counts: [], fx: []
+      eff: null, shocks: [], o2: 0, iron: 1, maxCx: .02, born: 1, dead: 0, massCool: 0, counts: [], fx: [],
+      civ: null, ruins: [], heat: 0, civEnd: 0, left: []
     };
     const T = TYPES[Math.floor(Math.random() * TYPES.length)]; s.type = T[0]; Object.assign(s.env, T[2]);
     for (const c in CLS) s.luck[c] = +Math.exp(gauss() * .13).toFixed(3);
@@ -201,6 +212,7 @@
       if (k.type === 'ice') { const b = Math.sin(Math.PI * clamp(u, 0, 1)); e.temp -= 24 * b; e.sea -= .5 * b; }
       if (k.type === 'flare') { e.ray += 5 * f; e.temp += 4 * f; }
     }
+    e.temp += (s.heat || 0) + (s.civ ? s.civ.heat : 0);
     e.light = clamp(e.light, .04, 2); e.sea = clamp(e.sea, -1.2, 1.2);
     e.rain = clamp(e.rain, 0, 2.2); e.volc = clamp(e.volc, 0, 2.6); e.ray = clamp(e.ray, 0, 8);
     const T = e.temp;
@@ -241,6 +253,7 @@
       q += .3 * g.size - .12 * g.size * g.size - (h >= 4 ? .35 * g.size * clamp(1 - e.rain, 0, 1) : 0);
       if (h < 3) q -= g.size * .25;
     }
+    if (s.civ && s.civ.lv >= 2 && isMind(g) && mindKey(g) === (s.civ.k || s.civ.c)) w *= FARM;
     return w * Math.max(.05, q);
   }
   const defOf = g => .9 * g.loco + g.armor + .5 * g.sense + .45 * g.size + .6 * g.fly;
@@ -313,7 +326,7 @@
     }
 
     if (s.step % 10 === 0 && s.flags.multi) thrones(s);
-    adapt(s); speciate(s); if (s.step % 20 === 0 && s.flags.lplant) radiate(s); cull(s); chemistry(s, B);
+    adapt(s); speciate(s); if (s.step % 20 === 0 && s.flags.lplant) radiate(s); civilize(s); cull(s); chemistry(s, B);
     if (!s.species.length) { if (!s.void) { s.void = s.step; note(s, 'dead', '沈黙の星', 'すべての生命が消えた。でも熱水はまだ湧いている……。', 0, true); } if (s.step - s.void > 120) { s.void = 0; s.o2 = Math.min(s.o2, 6); seedLife(s); } }
     if (s.drift && s.step > 900 && s.shocks.length === 0 && Math.random() < 1 / 2300) disaster(s, pick(['meteor', 'erupt', 'ice', 'erupt', 'ice']), true);
     milestones(s); records(s);
@@ -358,6 +371,7 @@
       gate(g, s);
       if (beast && x.g.hab > 2.65 && g.hab <= 2.65) continue;
       if (groupOf(g) !== groupOf(x.g)) continue;
+      if (s.civ && isMind(x.g) && mindKey(x.g) === (s.civ.k || s.civ.c) && !isMind(g)) continue; // 文明が、体の小さな変化だけで消えないように
       if (score(g, x, s) > score(x.g, x, s)) { g.size = clamp(g.size, x.g.size - .05, x.g.size + .08); x.g = g; }
     }
   }
@@ -387,7 +401,7 @@
         else if (g.c === 'bact' && s.o2 > .8 && Math.random() < .5) { g.c = 'prot'; g.loco = .1; }
       }
       const early = g.cx < .12 ? .75 : g.cx < .3 ? .9 : g.cx < .6 ? .5 : isLord(g, s) ? .8 : .36, late = (g.kind === HETERO ? !s.flags.lanimal : s.maxCx < .4) ? 1 + clamp((s.step - 1500) / 700, 0, 2.5) : 1; // 足ぶみが長い星は、少し背中を押す
-      g.cx += (gauss() * .1 + (g.kind === HETERO ? .05 : .035) * late) * early;
+      g.cx += (gauss() * .1 + (g.kind === HETERO ? .05 : .035) * late) * early + wit(g, s);
       for (const t of ['size', 'loco', 'armor', 'sense', 'fly', 'warm']) if (Math.random() < .35) g[t] += gauss() * .17;
       const way = BRANCH.filter(b => b[0] === g.c && g.cx >= b[2] && h >= b[3] && s.o2 > 3 && (g.cx < .3 || s.step - s.cls[g.c].b > 280));
       if (way.length) {
@@ -404,7 +418,7 @@
       if (g.kind === HETERO && g.cx > .15 && Math.random() < (g.diet > .5 ? .38 : .14)) g.diet = g.diet > .5 ? rnd(0, .35) : rnd(.6, 1);
       { const far = home !== h; g.hab += (BIO[home].ax - g.hab) * rnd(far ? .8 : .3, 1) + gauss() * (far ? .08 : .25); g.topt += (s.eff.lt[home] - g.topt) * rnd(far ? .7 : 0, far ? 1 : .7) + gauss() * 2; g.dry += (s.eff.dry[home] - g.dry) * rnd(far ? .75 : 0, far ? 1 : .7) + gauss() * .06; }
       for (const t of ['neck', 'tail', 'bulk', 'crest', 'pat', 'legs']) g[t] += gauss() * .3;
-      g.hue = (g.hue + gauss() * 45 + 360) % 360; g.hue2 = (g.hue2 + gauss() * 70 + 360) % 360;
+      keepArms(g, x.g); g.hue = (g.hue + gauss() * 45 + 360) % 360; g.hue2 = (g.hue2 + gauss() * 70 + 360) % 360;
       if (Math.random() < .3) g.seed = Math.floor(rnd(1e9));
       if (g.kind === HETERO && g.cx > .3 && isLord(g, s) && Math.random() < .4) { g.size += rnd(.1, .3); if (g.c === 'insc') g.fly = 0; } // 主役は大型化していく
       gate(g, s);
@@ -419,7 +433,7 @@
         const n = none(); for (const o of same) n[mainHab(o)]++;
         const meat = same.filter(o => o.g.diet > .5), fair = meat.length > same.length * .45 ? meat : same, top = Math.max(...fair.map(o => n[mainHab(o)])), crowd = fair.filter(o => n[mainHab(o)] === top), guild = crowd.filter(o => (o.g.diet > .5) === (g.diet > .5)), pool = guild.length ? guild : crowd;
         const weak = pool.reduce((a, b) => a.N < b.N ? a : b);
-        const king = isLord(weak.g, s); if (weak === x || weak.N > (king ? 6 : 2) || s.step - weak.born < (king ? 220 : 600)) continue; // 主役以外は、簡単には席を奪われない
+        const king = isLord(weak.g, s), renew = king && wit(g, s) > 0 && g.cx > weak.g.cx && (isMind(g) || !isMind(weak.g)); if (weak === x || (renew ? s.step - weak.born < RENEW : weak.N > (king ? 6 : 2) || s.step - weak.born < (king ? 220 : 600))) continue; // 主役以外は、簡単には席を奪われない
         weak.pop = none(); weak.N = 0; if (same.length > cap) continue;
       }
       const kid = addSpecies(s, g, x, Math.random() < .45 ? x.root : makeRoot());
@@ -472,7 +486,7 @@
       if (kind === HETERO && isLord(g, s)) g.size = rnd(.35, .8);
       if (kind === HETERO) g.diet = eat <= meat * 2 ? rnd(0, .3) : rnd(.65, 1);
       for (const t of ['size', 'armor', 'neck', 'tail', 'bulk', 'crest', 'pat', 'legs']) g[t] += gauss() * .3;
-      g.hue = (g.hue + gauss() * 45 + 360) % 360; g.hue2 = (g.hue2 + gauss() * 70 + 360) % 360; g.seed = Math.floor(rnd(1e9)); gate(g, s);
+      keepArms(g, x.g); g.hue = (g.hue + gauss() * 45 + 360) % 360; g.hue2 = (g.hue2 + gauss() * 70 + 360) % 360; g.seed = Math.floor(rnd(1e9)); gate(g, s);
       const kid = addSpecies(s, g, x, makeRoot()); kid.pop[h] = 1.2; kid.N = 1.2; kid.peak = 1.2; kid.pg = x.g; kid.pn = x.name;
     }
   }
@@ -481,8 +495,8 @@
     s.species = s.species.filter(x => {
       if (x.N > .03) return true;
       s.dead++;
-      const t = s.tree.find(t => t.id === x.id); if (t) { t.d = s.step; t.e = s.myr; }
-      if (x.shown && s.step - x.born > 300) note(s, 'dead', x.name + 'が絶滅', describe(x) + '。' + fmt(s.myr - x.bornMyr) + '続いた系統だった。', x.id);
+      const t = s.tree.find(t => t.id === x.id); if (t) { t.d = s.step; t.e = s.myr; if (x.left) t.l = 1; }
+      if (x.shown && !x.left && s.step - x.born > 300) note(s, 'dead', x.name + 'が絶滅', describe(x) + '。' + fmt(s.myr - x.bornMyr) + '続いた系統だった。', x.id);
       return false;
     });
     for (const x of s.species) if (!x.shown && x.peak > 1 && s.step - x.born > 40) {
@@ -531,7 +545,7 @@
       f('fly', g.fly > .4, '空へ', 'が羽ばたいた。空という新しい世界が開く。');
       f('giant', A && g.size > .75, '巨大生物の登場', 'は、これまでの誰よりも大きくなった。');
       f('back', (g.c === 'rept' || g.c === 'mamm') && g.hab < 2.1, '海へ帰る', 'は陸を離れ、ひれのある体で海を泊ぎはじめた。'.replace('泊', '泳'));
-if (isMind(g)) f('mind', A, '知性のめばえ', land ? 'が夜に小さな火を灯した。' + MIND[g.c] + 'が星を見上げている。' : 'が海の底に石を積み、街をつくりはじめた。' + MIND[g.c] + 'の誕生。');
+if (isMind(g)) f('mind', A, '知性のめばえ', land ? 'が夜に小さな火を灯した。' + MIND[nameKey(g)] + 'が星を見上げている。' : 'が海の底に石を積み、街をつくりはじめた。' + MIND[nameKey(g)] + 'の誕生。');
     }
     first(s, 'o2', s.o2 > 3, '大酸化イベント', '海の鉄が錆びつくし、あふれた酸素が空を青く染めていく。', 0);
     s.rich = rich;
@@ -582,12 +596,12 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
   /* 分類の中の、もう少し細かい「なかま」 */
   function sub(g) {
     const sea = g.hab < 2.65, big = g.size > .6, meat = g.diet > .5;
-    if (isMind(g)) return MIND[g.c];
+    if (isMind(g)) return MIND[nameKey(g)];
     switch (g.c) {
       case 'bact': return '化学合成の微生物'; case 'cyan': return '光合成をする微生物'; case 'alga': return g.cx < .22 ? '単細胞の藻' : '海藻';
       case 'moss': return 'コケ'; case 'fern': return g.size > .45 ? '木のようなシダ' : 'シダ'; case 'gymn': return g.topt < 3 ? '雪に耐える針葉樹' : g.size > .5 ? '針葉樹のなかま' : 'ソテツのなかま'; case 'angi': return g.dry > .78 ? 'サボテンのなかま' : g.topt < 9 ? (g.size > .5 ? 'シラカバのなかま' : '高山の花') : g.dry > .42 && g.size > .5 ? 'アカシアのなかま' : g.dry > .42 && g.size <= .42 ? '草原の草花' : g.size > .5 ? '花の咲く木' : '草花';
       case 'prot': return meat ? 'ゾウリムシのような狩人' : 'アメーバのなかま'; case 'cnid': return 'クラゲのなかま'; case 'worm': return sea ? 'ゴカイのなかま' : 'ミミズのなかま';
-      case 'moll': return isCeph(g) ? (sea ? 'イカ・タコのなかま' : '陸を歩くタコ') : sea ? (g.neck > .5 ? 'アンモナイトのなかま' : '巻貝のなかま') : big ? '巨大カタツムリ' : 'カタツムリのなかま';
+      case 'moll': return isCeph(g) ? (!sea ? '陸を歩くイカ・タコ' : isSquid(g) ? 'イカのなかま' : 'タコのなかま') : sea ? (g.neck > .5 ? 'アンモナイトのなかま' : '巻貝のなかま') : big ? '巨大カタツムリ' : 'カタツムリのなかま';
       case 'arth': return g.cx < .35 ? '三葉虫のなかま' : benthic(g) ? (big ? '巨大ガニ' : sea ? 'カニのなかま' : '陸ガニのなかま') : 'エビのなかま'; case 'arac': return (g.size > .45 ? '巨大' : '') + (g.tail > .5 ? 'サソリのなかま' : 'クモのなかま');
       case 'insc': return g.size > .45 ? (g.fly > .4 ? '巨大トンボのなかま' : g.armor > .3 ? '巨大甲虫のなかま' : '巨大アリのなかま') : g.fly > .4 ? (g.armor > .3 ? '甲虫のなかま' : 'トンボのなかま') : 'アリのなかま';
       case 'fish': return g.armor > .35 ? '甲冑魚のなかま' : meat && g.size > .45 ? 'サメのなかま' : '硬骨魚のなかま';
@@ -618,13 +632,83 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
   }
   /* 年表がない前の保存データから、残っている大きなできごとを移す */
   function splitLog(s) { if (!s.chron) { s.chron = s.log.filter(e => e.big); s.log = s.log.filter(e => !e.big); } }
+  /* ---------- 文明 ----------
+     種が入れ替わっても続くよう、種ではなく分類で数える。同時に1つだけ。
+     止まっている理由が遊ぶ人にわかるよう、進み方に乱数は使わない */
+  const STAGE = ['めばえ', '集落', '農耕', '都市', '工業', '宇宙'], NEED = [200, 300, 400, 500, 500, 200], FARM = 1.1, SITES = 12;
+  const CIV = { mamm: '人の文明', dino: '恐竜人の文明', rept: 'トカゲ人の文明', amph: 'カエル人の文明', bird: '話す鳥の文明', insc: '昆虫人の文明', arac: 'クモ人の文明', arth: 'カニ人の文明', moll: 'タコの文明', squid: 'イカの文明', ink: 'インクリングの文明' };
+  const civKey = v => v.ink ? 'ink' : v.k || v.c;
+  const RISE = [null,
+    ['集落ができた', 'が集まって暮らしはじめた。小さな家が並んでいく。', 'が石を積み、海の底に家を並べていく。'],
+    ['農耕のはじまり', 'が種をまき、実りを待つことを覚えた。', 'が海藻を育て、実りを待つことを覚えた。'],
+    ['都市の誕生', 'の街に、夜どおし明かりがともる。', 'の街の明かりが、暗い海を照らす。'],
+    ['工業の時代', 'の煙突から煙がのぼる。星が少しずつ暑くなっていく。', 'の塔から泡がのぼる。星が少しずつ暑くなっていく。'],
+    ['宇宙への挑戦', 'が発射台を建て、空のむこうを見上げている。', 'が海の上に発射台を浮かべ、空のむこうを見上げている。']];
+
+  /* 建てる場所は、場所の番号から決める。乱数を使うと、読み直したあとの続きが変わってしまう */
+  function build(s, v, mine) {
+    const lands = []; for (let h = 0; h < NH; h++) { const n = mine.reduce((a, x) => a + x.pop[h], 0); if (n > .3 && h < 3 === v.sea) lands.push([h, n]); }
+    if (!lands.length) return;
+    lands.sort((a, b) => b[1] - a[1]); const z = zones(s.eff.sea);
+    for (let k = 0; k < 3 && v.sites.length < SITES; k++) {
+      const h = lands[k % lands.length][0], xs = z[h];
+      for (let i = 0; i < 40 && xs.length; i++) {
+        const x = xs[Math.floor((v.at * .137 + v.sites.length * .618 + i * .271) % 1 * xs.length)];
+        if (LAKES.some(l => x >= l[0] && x <= l[1]) || v.sites.some(q => Math.abs(q[0] - x) < 36)) continue;
+        v.sites.push([x, h]); break;
+      }
+    }
+  }
+  function endCiv(s, away, mine) {
+    const v = s.civ, key = civKey(v), name = CIV[key]; s.civ = null; s.heat = (s.heat || 0) + v.heat;
+    if (!v.lv) return;
+    s.civEnd = s.step; delete s.ext[v.c]; s.ruins = (s.ruins || []).concat(v.sites.map(q => [q[0], q[1], v.lv])).slice(-SITES);
+    (s.marks = s.marks || []).push([s.step, away ? '旅立ち' : '文明の滅び']); if (s.marks.length > 30) s.marks.shift();
+    if (!away) { note(s, 'dead', name + 'の滅び', STAGE[v.lv] + 'まで進んだ街から、だれもいなくなった。遺跡だけが残っている。', 0, true); return; }
+    for (const x of mine) { x.pop = none(); x.N = 0; x.left = true; }
+    s.left = (s.left || []).filter(c => c !== key).concat(key);
+    for (const i of [0, 1]) if (s.lord[i] === v.c) { s.lord[i] = ''; (s.fall = s.fall || [0, 0])[i] = s.step; } // 旅立ちの記録と「主役が倒れた」を二重に知らせない
+    note(s, 'life', '星の海への旅立ち', name + 'が、生まれた星に別れを告げた。残された生き物たちの時代が始まる。', 0, true); s.fx.push({ t: 'leave', town: { c: v.c, ink: v.ink, sea: v.sea, sites: v.sites } });
+  }
+  /* 絶滅したあとも系統樹から同じ姿を見られるように、系統樹の遺伝子にもしるしを付ける */
+  function paint(s, mine) { for (const x of mine) if (!x.g.ink) { x.g.ink = 1; const t = s.tree.find(t => t.id === x.id); if (t && t.g) t.g.ink = 1; } }
+  function civilize(s) {
+    if (s.heat) s.heat = Math.max(0, s.heat - .02);
+    let v = s.civ; const wise = s.species.filter(x => x.N >= .8 && isMind(x.g));
+    if (!v) {
+      if (!wise.length || (s.civEnd && s.step - s.civEnd < 300)) return;
+      const x = wise.reduce((a, b) => b.N > a.N ? b : a);
+      s.civ = { c: x.g.c, k: mindKey(x.g), sea: x.g.hab < 2.65, at: s.step, lv: 0, pt: 0, avg: x.N, gone: 0, down: 0, heat: 0, sites: [] };
+      if (s.civEnd) note(s, 'mile', 'ふたたび知性がめばえた', x.name + 'が、遠い昔の遺跡を見つめている。' + MIND[nameKey(x.g)] + 'の時代が始まる。', x.id, true);
+      return;
+    }
+    if (!v.k) { const x = wise.find(x => x.g.c === v.c); if (x) v.k = mindKey(x.g); else if (v.c !== 'moll') v.k = v.c; } // イカとタコを分ける前の文明
+    const mine = wise.filter(x => mindKey(x.g) === v.k);
+    if (v.ink) paint(s, mine);
+    if (v.lv !== 4) v.heat = Math.max(0, v.heat - .02); else v.heat = Math.min(8, v.heat + .02);
+    if (!mine.length) { if (++v.gone >= 60) endCiv(s, false, mine); return; }
+    const N = mine.reduce((a, x) => a + x.N, 0), top = mine.reduce((a, b) => b.N > a.N ? b : a);
+    v.gone = 0; v.avg += (N - v.avg) * .01;
+    if (v.lv && N < v.avg * .5 && s.step - v.down >= 200) {
+      v.lv--; v.pt = 0; v.down = s.step; note(s, 'dead', CIV[civKey(v)] + 'の衰退', '急に数が減り、' + STAGE[v.lv] + (v.lv ? 'の暮らしに戻った。' : 'のころの暮らしに戻った。'), top.id, true); return;
+    }
+    v.pt += Math.min(1, N / 90) * (s.shocks.length ? .3 : 1);
+    if (v.pt < NEED[v.lv]) return;
+    if (v.lv === STAGE.length - 1) { endCiv(s, true, mine); return; }
+    v.pt = 0; v.lv++; build(s, v, mine); const r = RISE[v.lv]; note(s, 'mile', r[0], top.name + r[v.sea ? 2 : 1], top.id, true);
+    if (v.k === 'squid' && v.lv >= INK && !v.ink) { v.ink = 1; paint(s, mine); note(s, 'mile', 'インクリングの誕生', top.name + 'が、色あざやかなインクで街を染めはじめた。いつしか姿も変わり、インクリングと呼ばれるようになった。', top.id, true); }
+  }
+  /* 画面に出す文明の名前・段階・次の段階までの割合。文明がなければ null */
+  const civInfo = s => s.civ ? { name: CIV[civKey(s.civ)], stage: STAGE[s.civ.lv], rate: Math.min(99, Math.floor(s.civ.pt / NEED[s.civ.lv] * 100)) } : null;
+
   function era(s) {
     const f = s.flags;
-    if (f.mind) { const x = s.species.filter(x => isMind(x.g)).sort((a, b) => b.N - a.N)[0]; if (x) return { mamm: '人の時代', dino: '恐竜人の文明', rept: 'トカゲ人の文明', amph: 'カエル人の文明', bird: '話す鳥の文明', insc: '昆虫人の文明', arac: 'クモ人の文明', arth: 'カニ人の文明', moll: 'タコの文明' }[x.g.c]; }
+    if (s.civ) return s.civ.c === 'mamm' ? '人の時代' : CIV[civKey(s.civ)];
+    if (f.mind) { const x = s.species.filter(x => isMind(x.g)).sort((a, b) => b.N - a.N)[0]; if (x) return x.g.c === 'mamm' ? '人の時代' : CIV[nameKey(x.g)]; }
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);
