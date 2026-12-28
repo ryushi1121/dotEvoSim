@@ -130,9 +130,19 @@
   const benthic = g => g.c === 'worm' || (g.c === 'moll' && !isCeph(g)) || (g.c === 'arth' && !(g.neck > .6 && g.hab < 2));
 
   /* ---------- 名前 ---------- */
-  const NA = ['ネク', 'アノ', 'ガル', 'ミク', 'トリ', 'オパ', 'ハル', 'ピカ', 'ディノ', 'リン', 'ユー', 'テト', 'バル', 'シノ', 'クシ', 'メガ', 'プロ', 'アル', 'エウ', 'ケラ', 'ドラ', 'ノト', 'ルカ', 'ゾア', 'フィロ', 'モル', 'ヴェン', 'サカ'];
-  const NB = ['ト', 'ロ', 'マ', 'リ', 'ド', 'バ', 'キ', 'ノ', 'ガ', 'レ', 'ピ', 'ラ', 'ス'];
-  const NC = { 0: ['バクター', 'コッカス', 'モナス'], 1: ['フィタ', 'フィルム', 'デンドロ', 'プシス'], 2: ['プス', 'リクス', 'サウラ', 'テリス', 'モルファ', 'カリス', 'ドン', 'ゾーン'] };
+  const NA = ['ネク', 'アノ', 'ガル', 'ミク', 'トリ', 'オパ', 'ハル', 'ピカ', 'ディノ', 'リン', 'ユー', 'テト', 'バル', 'シノ', 'クシ', 'メガ', 'プロ', 'アル', 'エウ', 'ケラ', 'ドラ', 'ノト', 'ルカ', 'ゾア', 'フィロ', 'モル', 'ヴェン', 'サカ',
+    'アム', 'イグ', 'ウロ', 'エオ', 'オル', 'カル', 'キノ', 'グリ', 'コエ', 'サウ', 'ステ', 'セラ', 'ソル', 'タラ', 'ティラ', 'デイ', 'ナノ', 'パラ', 'ヒプ', 'ブラ', 'ペル', 'マグ', 'ミオ', 'メソ', 'ヤヌ', 'ラム', 'レプ', 'ロフ', 'ヴァル'];
+  const NB = ['ト', 'ロ', 'マ', 'リ', 'ド', 'バ', 'キ', 'ノ', 'ガ', 'レ', 'ピ', 'ラ', 'ス', 'ニ', 'タ', 'ル', 'モ', 'ゴ', 'ミ'];
+  /* 語尾は分類ごとに分け、同じものを2つの分類で使わない。名前から仲間の見当がつき、別の分類と同じ名前にもならない */
+  const ENDS = {
+    bact: ['バクター', 'コッカス', 'モナス', 'スピラ'], cyan: ['システィス', 'ネマ', 'スピルリナ'], alga: ['フィタ', 'フィクス', 'フィルム'], moss: ['ブリウム', 'ムスクス', 'スファグナ'],
+    fern: ['プテリス', 'フィリス', 'フロンド', 'カラミテス'], gymn: ['デンドロ', 'ストロブス', 'ピヌス', 'ザミア'], angi: ['フローラ', 'アンテス', 'カルパ', 'ロサ', 'フォリア', 'プシス'],
+    prot: ['アメーバ', 'キリア', 'ゾーン'], cnid: ['メデューサ', 'ヒドラ', 'キュアネア'], worm: ['ネレイス', 'スコレックス', 'ヘルミス'], moll: ['ケラス', 'テウティス', 'コンカ', 'リムネア', 'リトス', 'ポドゥス'],
+    arth: ['カリス', 'カルキヌス', 'アスピス', 'ポーダ'], arac: ['アラクネ', 'スコルピオ', 'テリディオン', 'ネフィラ'], insc: ['プテラ', 'エントマ', 'ミルメクス', 'コレオ', 'リベラ'],
+    fish: ['イクティス', 'アカントゥス', 'レピドゥス', 'ピスキス', 'ケファルス'], amph: ['バトラクス', 'ラナ', 'ステガ', 'トリトン', 'ブフォ'], rept: ['リクス', 'サウラ', 'スクス', 'ケリス', 'オフィス', 'レピス', 'ラケルタ'],
+    dino: ['ドン', 'サウルス', 'ケラトプス', 'ラプトル', 'ヴェナトル', 'ティタン', 'ミムス'], bird: ['オルニス', 'プテリクス', 'アビス', 'ラムフス', 'ペンナ'],
+    mamm: ['テリウム', 'テリス', 'ミス', 'ヒップス', 'キオン', 'フェリス', 'ロフス', 'メリクス', 'ラゴス', 'トラグス']
+  };
   const makeRoot = () => pick(NA) + pick(NB);
 
   function firstGenome() {
@@ -175,9 +185,19 @@
     note(s, 'life', s.step ? '生命、ふたたび誕生' : '生命の誕生', '深海の熱水噴出孔で、自己複製する細胞が生まれた。', sp.id, true, 'life');
   }
 
-  function nameFor(s, r, kind) {
-    for (let i = 0; i < 12; i++) { const n = (i < 6 ? r : makeRoot()) + pick(NC[kind]); if (!s.tree.some(t => t.n === n)) return n; }
-    return makeRoot() + pick(NC[kind]);
+  /* 今の名前だけでなく、姿を変える前の名前とも重ねない */
+  function nameFor(s, r, c) {
+    const used = n => s.tree.some(t => t.n === n) || s.species.some(x => x.was && Object.values(x.was).includes(n)); let n = '';
+    for (let i = 0; i < 40; i++) { n = (i < 6 ? r : makeRoot()) + pick(ENDS[c]); if (!used(n)) break; }
+    return n;
+  }
+  /* 種の体つきを変える。別のなかまになるほど変わったら名前も変える。同じ名前のままだと、図鑑の別の枠に同じ名前が並ぶため。
+   * was は、なかまごとに名乗った名前。境目を行き来しても、名前が増えていかないように覚えておく */
+  function evolve(s, x, g) {
+    const from = sub(x.g), to = sub(g); x.g = g; if (from === to) return;
+    const old = x.name; if (!x.was) x.was = {}; x.was[from] = old; x.name = x.was[to] || nameFor(s, x.root || makeRoot(), g.c); x.was[to] = x.name;
+    const t = s.tree.find(t => t.id === x.id); if (t) { t.n = x.name; t.g = Object.assign({}, g); }
+    if (x.shown && g.cx > .2) note(s, 'turn', old + 'が' + x.name + 'に変化', '長い時間をかけて、' + from + 'から' + to + 'へ姿を変えた。', x.id);
   }
 
   /* その遺伝子にいちばん合いそうな生息地 */
@@ -185,7 +205,7 @@
   function addSpecies(s, g, parent, rootName) {
     const id = s.nextId++;
     const sp = { id, g, pop: none(), N: 0, peak: 0, born: s.step, bornMyr: s.myr, parent: parent ? parent.id : 0,
-      root: rootName, name: nameFor(s, rootName, g.kind), shown: false };
+      root: rootName, name: nameFor(s, rootName, g.c), shown: false };
     s.species.push(sp);
     s.tree.push({ id, p: sp.parent, b: s.step, d: 0, c: g.c, n: sp.name, m: s.myr, e: 0, g: Object.assign({}, g), at: nearest(g), s: [] });
     if (!s.cls[g.c]) s.cls[g.c] = { b: s.step, p: parent ? parent.g.c : '', s: [] };
@@ -379,7 +399,7 @@
       if (beast && x.g.hab > 2.65 && g.hab <= 2.65) continue;
       if (groupOf(g) !== groupOf(x.g)) continue;
       if (s.civ && isMind(x.g) && mindKey(x.g) === (s.civ.k || s.civ.c) && !isMind(g)) continue; // 文明が、体の小さな変化だけで消えないように
-      if (score(g, x, s) > score(x.g, x, s)) { g.size = clamp(g.size, x.g.size - .05, x.g.size + .08); x.g = g; }
+      if (score(g, x, s) > score(x.g, x, s)) { g.size = clamp(g.size, x.g.size - .05, x.g.size + .08); evolve(s, x, g); }
     }
   }
 
@@ -681,7 +701,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     note(s, 'life', '星の海への旅立ち', name + 'が、生まれた星に別れを告げた。残された生き物たちの時代が始まる。', 0, true, 'leave'); s.fx.push({ t: 'leave', town: { c: v.c, ink: v.ink, sea: v.sea, sites: v.sites } });
   }
   /* 絶滅したあとも系統樹から同じ姿を見られるように、系統樹の遺伝子にもしるしを付ける */
-  function paint(s, mine) { for (const x of mine) if (!x.g.ink) { x.g.ink = 1; const t = s.tree.find(t => t.id === x.id); if (t && t.g) t.g.ink = 1; } }
+  function paint(s, mine) { for (const x of mine) if (!x.g.ink) evolve(s, x, Object.assign({}, x.g, { ink: 1 })); }
   function civilize(s) {
     if (s.heat) s.heat = Math.max(0, s.heat - .02);
     let v = s.civ; const wise = s.species.filter(x => x.N >= .8 && isMind(x.g));
@@ -720,7 +740,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, civLv, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, civLv, evolve, ENDS, makeRoot, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

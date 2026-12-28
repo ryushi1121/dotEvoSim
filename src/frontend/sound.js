@@ -18,7 +18,7 @@
     photo: 'bell', hetero: 'bell', euk: 'bell', pred: 'bell', eye: 'bell', forest: 'bell', back: 'bell',
     cnid: 'bell', arth: 'bell', moll: 'bell', fish: 'bell', insc: 'bell', arac: 'bell', amph: 'bell', rept: 'bell', dino: 'bell', mamm: 'bell', bird: 'bell', fern: 'bell', gymn: 'bell', angi: 'bell'
   };
-  const FX = { meteor: 'meteor', erupt: 'erupt', ice: 'ice', flare: 'flare', plague: 'plague', leave: null }, SMALL = { born: 'pop', dead: null };
+  const FX = { meteor: 'meteor', erupt: 'erupt', ice: 'ice', flare: 'flare', plague: 'plague', leave: null }, SMALL = { born: 'pop', dead: null, turn: null };
   const look = (m, k) => Object.hasOwn(m, k) ? m[k] : undefined;
   /* 音の名前。鳴らさないものは null、決めていないものは undefined（テストで見つけるため） */
   const cueOf = f => f.t !== 'note' ? look(FX, f.t) : f.e.big ? look(NOTE, f.k) : look(SMALL, f.e.type);

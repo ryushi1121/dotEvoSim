@@ -83,7 +83,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 .log li{padding:7px 0;border-bottom:2px dotted #2c3560;font-size:14px;color:var(--dim)}
 .log li:last-child{border:0}
 .log b{display:block;font-weight:400;font-size:15px;color:var(--text)}
-.log .mile b,.log .life b{color:var(--sun)}.log .dis b,.log .big.dead b{color:var(--red)}.log .born b{color:var(--leaf)}
+.log .mile b,.log .life b{color:var(--sun)}.log .dis b,.log .big.dead b{color:var(--red)}.log .born b,.log .turn b{color:var(--leaf)}
 .log li[data-id]{cursor:pointer}
 .log small{float:right;font-size:13px;line-height:22px;margin-left:8px;color:var(--sea);font-variant-numeric:tabular-nums}
 #logtabs{flex:none}#logtabs button{flex:1;padding:3px 8px;font-size:14px}#logtabs~.log{margin-top:-2px}
