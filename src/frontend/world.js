@@ -132,8 +132,8 @@
     const e = S.eff, y = Math.round(sm.sea); if (y !== zSea) { zSea = y; zones = Sim.zones((150 - y) / 55); zmap = Sim.zoneMap((150 - y) / 55); }
     const P = new Array(Sim.NH).fill(0); for (const x of S.species) if (x.g.kind === PHOTO && x.g.cx > .2) x.pop.forEach((v, h) => { P[h] += v; });
     for (let h = 3; h < Sim.NH; h++) cover[h] += (clamp(P[h] / (e.area[h] * 26 * Sim.BIO[h].nut + 1), 0, 1) - cover[h]) * .3;
-    const want = new Map(); let tot = 0;
-    for (const x of S.species) for (let h = 0; h < Sim.NH; h++) if (x.pop[h] > .25 && x.pop[h] > Math.max(...x.pop) * (h < 3 ? .12 : .16) && zones[h].length && fits(x.g, h)) { const n = clamp(Math.sqrt(x.pop[h]) * (x.g.cx < .22 ? 1.8 : x.g.kind === PHOTO ? 1.7 : 1.1 - .7 * x.g.size), 1, x.g.kind === PHOTO ? 14 : 8 - 5 * x.g.size); want.set(x.id + ':' + h, [x, h, n]); tot += n; }
+    const want = new Map(), wide = h => h < 2 ? zones[h].length / (zones[h].length - (W - Sim.CORE)) : 1; let tot = 0; // 沖を広げた分だけ多く見せないと、海がまばらになる
+    for (const x of S.species) for (let h = 0; h < Sim.NH; h++) if (x.pop[h] > .25 && x.pop[h] > Math.max(...x.pop) * (h < 3 ? .12 : .16) && zones[h].length && fits(x.g, h)) { const n = clamp(Math.sqrt(x.pop[h]) * (x.g.cx < .22 ? 1.8 : x.g.kind === PHOTO ? 1.7 : 1.1 - .7 * x.g.size), 1, x.g.kind === PHOTO ? 14 : 8 - 5 * x.g.size) * wide(h); want.set(x.id + ':' + h, [x, h, n]); tot += n; }
     /* 土地の広さに見合う数だけ見せる(多い種から順に) */
     for (let h = 0; h < Sim.NH; h++) {
       const L = zones[h].length, here = [...want].filter(v => v[1][1] === h && v[1][0].g.cx >= .22).sort((a, b) => b[1][0].pop[h] - a[1][0].pop[h]);
@@ -388,6 +388,7 @@
   }
   function drawLaunch(dt) {
     if (!launch) return; const l = launch, tn = l.town, C = tn.sea ? SEA_C : LAND_C, col = townCol(tn), L = l.x - 14, sea = Math.round(sm.sea); l.t += dt;
+    for (const [id, at] of [['ignite', .4], ['lift', IGNITE], ['star', 7.2]]) if (passed(l.t, dt, at)) cues.push(id);
     let y = H; if (tn.sea) y = sea + 1; else for (let i = 0; i < 28; i++) y = Math.min(y, groundY(L + i));
     const base = y; l.up = climb(l.t - IGNITE); y -= Math.round(l.up); const shy = !calm && l.t < IGNITE && l.t > .5 ? Math.round(Math.sin(clock * 50) * .6) : 0;
     if (y > -SKY - 50) {
@@ -413,6 +414,8 @@
   }
 
   /* ---------- 毎フレーム ---------- */
+  /* 絵と同じ瞬間に鳴らす音の合図。ui.js が毎フレーム取り出す */
+  const cues = [], passed = (t, dt, at) => t >= at && t - dt < at;
   function fx(e) {
     if (e.t === 'meteor') meteor = { t: 0, x: clamp(view.x + (Math.random() - .3) * 260, 300, W - 60) };
     if (e.t === 'erupt') { shake = calm ? 0 : 1.2; for (let i = 0; i < 70; i++) lava(1.6); }
@@ -466,7 +469,7 @@
       if (Sim.isMind(g) && a.h >= 3 && nt > .3) { const fxx = x + (a.dir > 0 ? w * .72 : w * .28), fy = y + h * .4, q = Math.floor(clock * 8 + a.off * 9) % 3; bx.globalAlpha = .16; disc(fxx, fy, 11 + q, '#ffb347'); bx.globalAlpha = 1; rect('#ff7a2e', fxx - 1, fy - 1, 3, 3); rect('#ffe08a', fxx, fy - 1 - (q > 0), 1, 3); }
     }
     drawLaunch(dt);
-    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
+    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { cues.push('impact'); flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
     if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; flash -= dt * .9; }
     if (S.shocks.some(q => q.type === 'flare')) { const c = ['#5ef2b8', '#8f7bff', '#f27bd0']; for (let x = v0; x < v1; x += 3) { const y = 22 + Math.sin(x * .02 + clock * .5) * 10 + Math.sin(x * .05 - clock) * 5; bx.globalAlpha = .28; rect(c[Math.floor(x / 90) % 3 | 0], x, y, 2, 16 + 8 * Math.sin(x * .09 + clock)); } bx.globalAlpha = 1; }
     shake = Math.max(0, shake - dt);
@@ -502,5 +505,5 @@
     for (const a of actors) { if (a.out) continue; const q = box(a), dx = Math.max(q[0] - x, 0, x - q[0] - q[2]), dy = Math.max(q[1] - y, 0, y - q[1] - q[3]), d = Math.hypot(dx, dy) * 100 + Math.hypot(q[0] + q[2] / 2 - x, q[1] + q[3] / 2 - y) + (a.sp.g.kind === PHOTO ? 25 : 0); if (d < bd) { bd = d; b = a; } }
     return b && bd < 700 ? b : null;
   }
-  window.World = { SOIL, frame, present, setState, fx, view, hit, minZ, homeZ, actors };
+  window.World = { cues, SOIL, frame, present, setState, fx, view, hit, minZ, homeZ, actors };
 })();

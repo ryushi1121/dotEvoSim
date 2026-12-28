@@ -4,7 +4,8 @@
 (function (root) {
   'use strict';
 
-  const SX = 1.6, W = 2800 * SX, H = 320; // SX: 世界の横の引きのばし
+  /* SX: 世界の横の引きのばし。CORE から右の沖は、画面の端まで海を映すための景色で、すめる広さには数えない（数えると海の生き物が増え、進化のつり合いが変わる） */
+  const SX = 1.6, CORE = 2800 * SX, W = 3040 * SX, H = 320;
   /* 生息地。ax:海→陸の軸での位置 dry:乾燥 dT:気温の差 nut:植物の育ちやすさ near:行き来できる隣 */
   const BIO = [
     { n: '深海', ax: 0, dry: 0, dT: 0, nut: 0, near: [1, 2] },
@@ -29,7 +30,7 @@
   /* ---------- 地形 ---------- */
   const KNOTS = [[0, 292], [120, 300], [260, 286], [330, 215], [400, 178], [480, 159], [560, 148], [640, 139], [690, 132], [705, 143], [748, 146], [766, 132], [802, 131], [814, 141], [852, 143], [868, 130],
     [950, 121], [1060, 126], [1210, 115], [1330, 111], [1450, 116], [1570, 107], [1625, 92], [1680, 60], [1712, 49], [1748, 66], [1792, 82], [1838, 58], [1854, 47], [1868, 47], [1886, 62], [1950, 88], [2010, 105],
-    [2080, 113], [2150, 104], [2220, 115], [2290, 106], [2360, 119], [2430, 135], [2500, 148], [2560, 157], [2620, 177], [2680, 216], [2740, 272], [2800, 290]].map(([x, y]) => [x * SX, y]);
+    [2080, 113], [2150, 104], [2220, 115], [2290, 106], [2360, 119], [2430, 135], [2500, 148], [2560, 157], [2620, 177], [2680, 216], [2740, 272], [2800, 290], [2880, 300], [2960, 291], [3040, 296]].map(([x, y]) => [x * SX, y]);
   const VOLC = Math.round(1861 * SX), LAKES = [[692, 764, 135], [804, 866, 133]].map(([a, b, y]) => [Math.round(a * SX), Math.round(b * SX), y]);
   const LAND = [[640, 885, 4], [885, 1230, 5], [1230, 1585, 6], [1585, 2015, 8], [2015, 2435, 7]].map(([a, b, h]) => [Math.round(a * SX), Math.round(b * SX), h]);
   const terrain = new Array(W);
@@ -161,7 +162,7 @@
     const T = TYPES[Math.floor(Math.random() * TYPES.length)]; s.type = T[0]; Object.assign(s.env, T[2]);
     for (const c in CLS) s.luck[c] = +Math.exp(gauss() * .13).toFixed(3);
     s.env.temp += Math.round(rnd(-2, 2)); computeEnv(s);
-    note(s, 'mile', T[0], T[1], 0, true); seedLife(s);
+    note(s, 'mile', T[0], T[1], 0, true, 'star'); seedLife(s);
     return s;
   }
 
@@ -170,7 +171,7 @@
     const sp = addSpecies(s, g, null, makeRoot());
     sp.pop[0] = 4;
     sp.shown = true;
-    note(s, 'life', s.step ? '生命、ふたたび誕生' : '生命の誕生', '深海の熱水噴出孔で、自己複製する細胞が生まれた。', sp.id, true);
+    note(s, 'life', s.step ? '生命、ふたたび誕生' : '生命の誕生', '深海の熱水噴出孔で、自己複製する細胞が生まれた。', sp.id, true, 'life');
   }
 
   function nameFor(s, r, kind) {
@@ -189,11 +190,12 @@
     if (!s.cls[g.c]) s.cls[g.c] = { b: s.step, p: parent ? parent.g.c : '', s: [] };
     return sp;
   }
-  function note(s, type, title, text, id, big) {
+  /* k は、効果音が種類を見分けるための印。題名の文で見分けると、文を直しただけで音が変わってしまう。保存する記録(e)には入れない */
+  function note(s, type, title, text, id, big, k) {
     const e = { step: s.step, myr: s.myr, type, title, text, id: id || 0, big: !!big };
     // 誕生と絶滅は数が多く、同じ記録に入れると大きなできごとを押し流してしまう
     const l = big ? s.chron : s.log; l.push(e); if (l.length > (big ? 400 : 160)) l.shift();
-    s.fx.push({ t: 'note', e });
+    s.fx.push({ t: 'note', e, k: k || '' });
   }
 
   /* ---------- 環境 ---------- */
@@ -219,7 +221,7 @@
     e.lt = BIO.map((b, h) => h ? T + b.dT : 7 + .2 * T);
     e.dry = BIO.map((b, h) => h < 3 ? 0 : clamp(b.dry + (1 - e.rain) * .35, 0, 1.2));
     const z = zones(e.sea);
-    e.area = z.map((a, h) => a.length / SX / (h < 3 ? 120 : 200));
+    e.area = z.map((a, h) => (a.length - (h < 2 ? W - CORE : 0)) / SX / (h < 3 ? 120 : 200));
     s.eff = e;
     if (!s.lord) { s.lord = ['', '']; s.luck = {}; s.ext = s.flags.mind ? { mamm: 1 } : {}; s.path = []; }
     if (!s.clim) s.clim = { temp: e.temp, rain: e.rain, sea: e.sea, volc: e.volc };
@@ -331,7 +333,7 @@
 
     if (s.step % 10 === 0 && s.flags.multi) thrones(s);
     adapt(s); speciate(s); if (s.step % 20 === 0 && s.flags.lplant) radiate(s); civilize(s); cull(s); chemistry(s, B);
-    if (!s.species.length) { if (!s.void) { s.void = s.step; note(s, 'dead', '沈黙の星', 'すべての生命が消えた。でも熱水はまだ湧いている……。', 0, true); } if (s.step - s.void > 120) { s.void = 0; s.o2 = Math.min(s.o2, 6); seedLife(s); } }
+    if (!s.species.length) { if (!s.void) { s.void = s.step; note(s, 'dead', '沈黙の星', 'すべての生命が消えた。でも熱水はまだ湧いている……。', 0, true, 'void'); } if (s.step - s.void > 120) { s.void = 0; s.o2 = Math.min(s.o2, 6); seedLife(s); } }
     if (s.drift && s.step > 900 && s.shocks.length === 0 && Math.random() < 1 / 2300) disaster(s, pick(['meteor', 'erupt', 'ice', 'erupt', 'ice']), true);
     milestones(s); records(s);
   }
@@ -457,7 +459,7 @@
       for (const x of s.species) { const g = x.g; if (g.kind !== HETERO || g.cx < .22 || (land && !LANDER.includes(g.c))) continue; let n = 0; for (let h = 0; h < NH; h++) if ((h >= 3 ? 1 : 0) === land) n += x.pop[h]; if (!n || (g.hab > 2.65 ? 1 : 0) !== land) continue; const q = n * (.4 + g.size) * (g.fly > .4 ? .3 : 1); m[g.c] = (m[g.c] || 0) + q; sum += q; }
       const A = land ? s.aff.land : s.aff.sea, now = s.lord[land]; s.avg[land] += (sum - s.avg[land]) * (sum > s.avg[land] ? .04 : .012);
       if (now && sum < s.avg[land] * .3 && s.avg[land] > 6 && s.step - s.since[land] > 300) { // 大災害で玉座が空く
-        s.lord[land] = ''; s.fall[land] = s.step; s.avg[land] = sum; note(s, 'dead', (land ? '陸' : '海') + 'の主役が倒れた', CLS[now].n + 'の時代が終わり、席が空いた。次はだれ?', 0, true); continue;
+        s.lord[land] = ''; s.fall[land] = s.step; s.avg[land] = sum; note(s, 'dead', (land ? '陸' : '海') + 'の主役が倒れた', CLS[now].n + 'の時代が終わり、席が空いた。次はだれ?', 0, true, 'lost'); continue;
       }
       if (!now && s.step - s.fall[land] < 160 && s.fall[land]) continue;
       let top = '', best = 0; for (const c in m) { if (m[c] < 4) continue; const v = Math.pow(m[c], now ? 1 : .5) * Math.pow(A[c] || .3, 3) * (now ? 1 : Math.exp(gauss() * .35)) * (c === 'cnid' || c === 'worm' ? .7 : 1); if (v > best) { best = v; top = c; } }
@@ -465,7 +467,7 @@
       const mine = now ? (m[now] || 0) * Math.pow(A[now], 3) : 0;
       if (now && (s.step - s.since[land] < 400 || best < mine * 1.8)) continue;
       s.lord[land] = top; s.since[land] = s.step; s.path.push([land, top, s.step, s.myr]);
-      note(s, 'mile', (land ? '陸' : '海') + 'の主役は' + CLS[top].n, now ? CLS[now].n + 'に代わって栄えはじめた。' + (land && A[top] > .9 ? WHY(top) + 'が味方した。' : '') : land && A[top] > .9 ? WHY(top) + 'を味方につけて、大きな体を手に入れていく。' : 'ほかの系統より先に、大きな体の席をつかんだ。', 0, true);
+      note(s, 'mile', (land ? '陸' : '海') + 'の主役は' + CLS[top].n, now ? CLS[now].n + 'に代わって栄えはじめた。' + (land && A[top] > .9 ? WHY(top) + 'が味方した。' : '') : land && A[top] > .9 ? WHY(top) + 'を味方につけて、大きな体を手に入れていく。' : 'ほかの系統より先に、大きな体の席をつかんだ。', 0, true, 'crown');
     }
   }
 
@@ -521,7 +523,7 @@
   }
 
   function first(s, key, ok, title, text, id) {
-    if (s.flags[key] || !ok) return; s.flags[key] = s.step; note(s, 'mile', title, text, id, true);
+    if (s.flags[key] || !ok) return; s.flags[key] = s.step; note(s, 'mile', title, text, id, true, key);
   }
   const FIRST = {
     cnid: ['クラゲのなかま', 'が海をただよいはじめた。刺胞動物の登場。'], arth: ['甲殻類の登場', 'は、節のある脚と殻を手に入れた。'], moll: ['軟体動物の登場', 'は、やわらかい体を殻で包んだ。'],
@@ -557,7 +559,7 @@ if (isMind(g)) f('mind', A, '知性のめばえ', land ? 'が夜に小さな火�
       s.counts.push(rich); if (s.counts.length > 22) s.counts.shift();
       if (s.massCool > 0) s.massCool--;
       const top = Math.max(...s.counts);
-      if (!s.massCool && top >= 10 && rich < top * .5) { s.massCool = 45; note(s, 'dead', '大量絶滅', '短いあいだに' + top + '種が' + rich + '種まで減った。空いた場所は、生き残った者の舞台になる。', 0, true); (s.marks = s.marks || []).push([s.step, '大量絶滅']); }
+      if (!s.massCool && top >= 10 && rich < top * .5) { s.massCool = 45; note(s, 'dead', '大量絶滅', '短いあいだに' + top + '種が' + rich + '種まで減った。空いた場所は、生き残った者の舞台になる。', 0, true, 'mass'); (s.marks = s.marks || []).push([s.step, '大量絶滅']); }
     }
   }
   const ERA = { amph: '両生類の時代', rept: '爬虫類の時代', dino: '恐竜の時代', bird: '鳥の時代', mamm: '哺乳類の時代', insc: '昆虫の時代', arac: 'クモの時代', moll: '軟体動物の時代', arth: '甲殻類の時代', fish: '魚の時代', cnid: 'クラゲの海', worm: 'はじまりの動物の海' };
@@ -591,7 +593,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
       x.pop[h] *= 1 - sev * clamp(.35 + .8 * x.g.size - .15 * x.g.fly, 0, 1) * rnd(.6, 1.05);
     }
     (s.marks = s.marks || []).push([s.step, d[0]]); if (s.marks.length > 30) s.marks.shift();
-    note(s, 'dis', d[0], text, 0, true); s.fx.push({ t: type });
+    note(s, 'dis', d[0], text, 0, true, 'dis'); s.fx.push({ t: type });
   }
 
   /* ---------- 言葉にする ---------- */
@@ -668,11 +670,11 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     if (!v.lv) return;
     s.civEnd = s.step; delete s.ext[v.c]; s.ruins = (s.ruins || []).concat(v.sites.map(q => [q[0], q[1], v.lv])).slice(-SITES);
     (s.marks = s.marks || []).push([s.step, away ? '旅立ち' : '文明の滅び']); if (s.marks.length > 30) s.marks.shift();
-    if (!away) { note(s, 'dead', name + 'の滅び', STAGE[v.lv] + 'まで進んだ街から、だれもいなくなった。遺跡だけが残っている。', 0, true); return; }
+    if (!away) { note(s, 'dead', name + 'の滅び', STAGE[v.lv] + 'まで進んだ街から、だれもいなくなった。遺跡だけが残っている。', 0, true, 'ruin'); return; }
     for (const x of mine) { x.pop = none(); x.N = 0; x.left = true; }
     s.left = (s.left || []).filter(c => c !== key).concat(key);
     for (const i of [0, 1]) if (s.lord[i] === v.c) { s.lord[i] = ''; (s.fall = s.fall || [0, 0])[i] = s.step; } // 旅立ちの記録と「主役が倒れた」を二重に知らせない
-    note(s, 'life', '星の海への旅立ち', name + 'が、生まれた星に別れを告げた。残された生き物たちの時代が始まる。', 0, true); s.fx.push({ t: 'leave', town: { c: v.c, ink: v.ink, sea: v.sea, sites: v.sites } });
+    note(s, 'life', '星の海への旅立ち', name + 'が、生まれた星に別れを告げた。残された生き物たちの時代が始まる。', 0, true, 'leave'); s.fx.push({ t: 'leave', town: { c: v.c, ink: v.ink, sea: v.sea, sites: v.sites } });
   }
   /* 絶滅したあとも系統樹から同じ姿を見られるように、系統樹の遺伝子にもしるしを付ける */
   function paint(s, mine) { for (const x of mine) if (!x.g.ink) { x.g.ink = 1; const t = s.tree.find(t => t.id === x.id); if (t && t.g) t.g.ink = 1; } }
@@ -683,7 +685,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
       if (!wise.length || (s.civEnd && s.step - s.civEnd < 300)) return;
       const x = wise.reduce((a, b) => b.N > a.N ? b : a);
       s.civ = { c: x.g.c, k: mindKey(x.g), sea: x.g.hab < 2.65, at: s.step, lv: 0, pt: 0, avg: x.N, gone: 0, down: 0, heat: 0, sites: [] };
-      if (s.civEnd) note(s, 'mile', 'ふたたび知性がめばえた', x.name + 'が、遠い昔の遺跡を見つめている。' + MIND[nameKey(x.g)] + 'の時代が始まる。', x.id, true);
+      if (s.civEnd) note(s, 'mile', 'ふたたび知性がめばえた', x.name + 'が、遠い昔の遺跡を見つめている。' + MIND[nameKey(x.g)] + 'の時代が始まる。', x.id, true, 'again');
       return;
     }
     if (!v.k) { const x = wise.find(x => x.g.c === v.c); if (x) v.k = mindKey(x.g); else if (v.c !== 'moll') v.k = v.c; } // イカとタコを分ける前の文明
@@ -694,13 +696,13 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     const N = mine.reduce((a, x) => a + x.N, 0), top = mine.reduce((a, b) => b.N > a.N ? b : a);
     v.gone = 0; v.avg += (N - v.avg) * .01;
     if (v.lv && N < v.avg * .5 && s.step - v.down >= 200) {
-      v.lv--; v.pt = 0; v.down = s.step; note(s, 'dead', CIV[civKey(v)] + 'の衰退', '急に数が減り、' + STAGE[v.lv] + (v.lv ? 'の暮らしに戻った。' : 'のころの暮らしに戻った。'), top.id, true); return;
+      v.lv--; v.pt = 0; v.down = s.step; note(s, 'dead', CIV[civKey(v)] + 'の衰退', '急に数が減り、' + STAGE[v.lv] + (v.lv ? 'の暮らしに戻った。' : 'のころの暮らしに戻った。'), top.id, true, 'decline'); return;
     }
     v.pt += Math.min(1, N / 90) * (s.shocks.length ? .3 : 1);
     if (v.pt < NEED[v.lv]) return;
     if (v.lv === STAGE.length - 1) { endCiv(s, true, mine); return; }
-    v.pt = 0; v.lv++; build(s, v, mine); const r = RISE[v.lv]; note(s, 'mile', r[0], top.name + r[v.sea ? 2 : 1], top.id, true);
-    if (v.k === 'squid' && v.lv >= INK && !v.ink) { v.ink = 1; paint(s, mine); note(s, 'mile', 'インクリングの誕生', top.name + 'が、色あざやかなインクで街を染めはじめた。いつしか姿も変わり、インクリングと呼ばれるようになった。', top.id, true); }
+    v.pt = 0; v.lv++; build(s, v, mine); const r = RISE[v.lv]; note(s, 'mile', r[0], top.name + r[v.sea ? 2 : 1], top.id, true, 'stage');
+    if (v.k === 'squid' && v.lv >= INK && !v.ink) { v.ink = 1; paint(s, mine); note(s, 'mile', 'インクリングの誕生', top.name + 'が、色あざやかなインクで街を染めはじめた。いつしか姿も変わり、インクリングと呼ばれるようになった。', top.id, true, 'ink'); }
   }
   /* 画面に出す文明の名前・段階・次の段階までの割合。文明がなければ null */
   const civInfo = s => s.civ ? { name: CIV[civKey(s.civ)], stage: STAGE[s.civ.lv], rate: Math.min(99, Math.floor(s.civ.pt / NEED[s.civ.lv] * 100)) } : null;
@@ -712,7 +714,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

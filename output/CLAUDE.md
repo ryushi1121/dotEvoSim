@@ -72,11 +72,12 @@
 
 ## JavaScript（ブラウザ）
 
-- 読み込み順は `sim.js` → `zukan.js` → `sprites.js` → `world.js` → `ui.js`。後のファイルが前のファイルのグローバル（`Sim` / `Zukan` / `Sprites` / `World`）に依存するため、順番を変えない
+- 読み込み順は `sim.js` → `zukan.js` → `sprites.js` → `world.js` → `sound.js` → `ui.js`。後のファイルが前のファイルのグローバル（`Sim` / `Zukan` / `Sprites` / `World` / `Sound`）に依存するため、順番を変えない
 - `sim.js` と `zukan.js` には DOM・Canvas の処理を入れない（Node でテストできる状態を保つため）
 - 保存データの形を変えるときは、`sim.js` の `migrate` と `ui.js` の `load` を合わせて更新し、以前の星を読み込めるようにする
 - 分類（`CLS`）、なかまの名前（`sub`）、知性を持つ種（`MIND`）を変えるときは、`zukan.js` の一覧と影の見本も合わせる（ずれは `npm test` で分かる）
 - 星の種類（`TYPES`）を変えるときは、`zukan.js` の `STARS` と `ui.js` の `PLANET` も合わせる
+- 年表のお知らせ（`note` の印 `k`）を増やすときは、`sound.js` の `NOTE` にも音を決める（鳴らさないなら `null`。ずれは `npm test` で分かる）
 - 進化は乱数で変わるため、テストでは特定の結果ではなく、常に成り立つ条件を確かめる
 - フレームワーク・ビルドツール・外部パッケージの導入は、事前にユーザーへ確認する
 
@@ -110,10 +111,12 @@
 │       ├── zukan.js       ← 生き物図鑑の判定・読み書き（描画に依存しない）
 │       ├── sprites.js     ← 遺伝子からドット絵を作る
 │       ├── world.js       ← 世界の描画・カメラ
+│       ├── sound.js       ← 効果音。どの音を鳴らすかの判断と、音を作る部分
 │       └── ui.js          ← 操作パネル・系統樹・保存・メインループ
 └── tests/
     ├── sim.test.js        ← sim.js のテスト
     ├── civ.test.js        ← sim.js の文明のテスト
+    ├── sound.test.js      ← sound.js のテスト
     └── zukan.test.js      ← zukan.js のテスト
 ```
 

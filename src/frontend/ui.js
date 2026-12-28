@@ -41,10 +41,14 @@
     if (!armed) { armed = setTimeout(() => { armed = 0; e.target.textContent = '新しい星ではじめる'; }, 3500); e.target.textContent = 'もう一度押すと次の星へ'; return; }
     clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); savedAt = null; toastQ = []; toastT = 0; start(); save();
   });
+  $('b-help').addEventListener('click', () => $('help').showModal()); $('h-x').addEventListener('click', () => $('help').close());
+  $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); }); // 外側の暗い所を押しても閉じる
   addEventListener('keydown', e => {
-    if ($('zukan').open || e.target === $('zukan')) return; // 図鑑を見ている間に、うしろの星を動かさない
+    if (document.querySelector('dialog[open]') || e.target.tagName === 'DIALOG') return; // 図鑑や遊び方を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
+    else if ((e.key === 'm' || e.key === 'M') && snd && !e.repeat) turn();
+    else if (e.key === '?') $('help').showModal();
     else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
     else if (e.key === 'Escape') select(0);
     else if (e.target === cv && e.key.startsWith('Arrow')) { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0; view.y += e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0; }
@@ -69,7 +73,7 @@
   }, { passive: false });
 
   /* ---------- 全体地図 ---------- */
-  const map = $('map'), PLACE = [['海', 0, 330], ['浅瀬', 330, 480], ['海辺', 480, 640], ['湿地', 640, 885], ['森', 885, 1230], ['草原', 1230, 1585], ['山', 1585, 2015], ['砂漠', 2015, 2435], ['海辺', 2435, 2590], ['海', 2590, 2800]].map(([n, a, b]) => [n, a * Sim.SX, b * Sim.SX]);
+  const map = $('map'), PLACE = [['海', 0, 330], ['浅瀬', 330, 480], ['海辺', 480, 640], ['湿地', 640, 885], ['森', 885, 1230], ['草原', 1230, 1585], ['山', 1585, 2015], ['砂漠', 2015, 2435], ['海辺', 2435, 2590], ['海', 2590, 3040]].map(([n, a, b]) => [n, a * Sim.SX, b * Sim.SX]);
   let mapZ = null, mapSea = null;
   function drawMap() {
     const w = map.clientWidth; if (!w) return; const d = Math.min(2, devicePixelRatio || 1), H = 52; if (map.width !== Math.round(w * d)) { map.width = Math.round(w * d); map.height = H * d; }
@@ -83,6 +87,23 @@
   const jump = e => { const r = map.getBoundingClientRect(); stopCam(); view.autoY = true; view.x = (e.clientX - r.left) / r.width * Sim.W; };
   map.addEventListener('pointerdown', e => { map.setPointerCapture(e.pointerId); jump(e); }); map.addEventListener('pointermove', e => { if (e.buttons) jump(e); });
   map.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -120 : 120; } });
+
+  /* ---------- 効果音 ---------- */
+  const NKEY = 'dot-planet-sound', mix = Sound.mixer(), snd = Sound.player(); let loud = 'off';
+  try { loud = Sound.level(localStorage.getItem(NKEY)); } catch (e) { /* 覚えていなくても、切から始められる */ }
+  /* 音が出せない間の合図はためない。あとからまとめて鳴ると、何の音か分からないため */
+  function hear(id) { if (id && loud !== 'off' && snd.ready) mix.push(id); }
+  function volume() { const n = { off: '切', low: '小', high: '大' }[loud], b = $('b-sound'); b.textContent = '音 ' + n; b.setAttribute('aria-label', '効果音 ' + n); if (snd) snd.volume(Sound.VOLUME[loud]); }
+  function turn() {
+    loud = Sound.next(loud); try { localStorage.setItem(NKEY, loud); } catch (e) { /* 覚えられなくても、その場では切り替わる */ }
+    volume(); if (loud === 'off') { mix.clear(); snd.hush(); } else { snd.unlock(); setTimeout(() => hear('pico'), 120); } // 大きさが分かるように、1つ鳴らす
+  }
+  if (!snd) loud = 'off'; else {
+    $('b-sound').hidden = false; $('b-sound').addEventListener('click', turn);
+    for (const k of ['pointerup', 'keydown']) addEventListener(k, () => { if (loud !== 'off' && !snd.ready) snd.unlock(); });
+    document.addEventListener('visibilitychange', () => snd.sleep(document.hidden));
+  }
+  volume();
 
   /* ---------- 種カード ---------- */
   const alive = id => S.species.find(x => x.id === id);
@@ -152,7 +173,7 @@
     $('z-error').hidden = !zDirty && !sDirty; warn(); zCount();
   }
   function zCount() { const n = Object.keys(book).length + ' / ' + Zukan.total(book); $('z-count').textContent = $('z-total').textContent = n; $('z-new').hidden = !Object.values(book).some(r => !r.s); }
-  function meet(old) { if ((old ? Zukan.backfill : Zukan.scan)(book, S).length) saveZukan(); if (Zukan.visit(stars, S, old)) saveStars(); }
+  function meet(old) { if ((old ? Zukan.backfill : Zukan.scan)(book, S).length) { saveZukan(); if (!old) hear('pico'); } if (Zukan.visit(stars, S, old)) saveStars(); }
   function zPic(id) {
     const r = zBook()[id], key = r ? id : '?' + id; let p = zpics.get(key); if (p) return p;
     const g = r ? r.g : Zukan.sample(id), s = Sprites.render(g); p = { g, s, frames: s.frames };
@@ -303,7 +324,7 @@
     const li = document.createElement('li'); li.className = e.type + (e.big ? ' big' : ''); const b = document.createElement('b'); b.textContent = e.title; if (e.big) { const t = document.createElement('small'); t.textContent = Sim.fmt(e.myr); li.append(t); } li.append(b, e.text); if (e.id) li.dataset.id = e.id; return li;
   }
   function drain() {
-    for (const f of S.fx) { if (f.t === 'note') { const l = $(f.e.big ? 'chron' : 'log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > (f.e.big ? 400 : 90)) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
+    for (const f of S.fx) { hear(Sound.cueOf(f)); if (f.t === 'note') { const l = $(f.e.big ? 'chron' : 'log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > (f.e.big ? 400 : 90)) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
     S.fx.length = 0;
   }
   for (const l of ['chron', 'log']) $(l).addEventListener('click', e => { const li = e.target.closest('li[data-id]'), id = li && +li.dataset.id; if (id && (alive(id) || rec(id))) select(id); }); // 古い種は系統樹からも消えていることがある
@@ -336,14 +357,14 @@
   function remember() { if (!S.flags.multi) return; const l = readPast(); l.unshift({ t: S.type || '名もない星', m: S.myr, r: route(S).slice(-8), e: Sim.era(S), i: S.species.some(x => Sim.isMind(x.g)) || (S.left || []).length > 0, l: S.left || [] }); try { localStorage.setItem(PAST, JSON.stringify(l.slice(0, 30))); } catch (e) { /* 残せなくても遊べる */ } }
   function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(o => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」' + (o.l && o.l.length ? '。' + o.l.map(c => Sim.MIND[c]).filter(Boolean).join('と') + 'が、星の海へ旅立った' : '')); return li; }) : [Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' })])); }
 
-  function start() { drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
+  function start() { mix.clear(); if (snd) snd.hush(); World.cues.length = 0; drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; if (!view.follow && !view.auto) view.z = World.homeZ(cv); } }
   new ResizeObserver(() => { size(); drawTree(); }).observe($('scene'));
   new ResizeObserver(() => { const h = $('hud'); if (h.offsetHeight) $('scene').style.setProperty('--hud', h.offsetTop + h.offsetHeight + 'px'); }).observe($('hud')); // 文明の行が出ると高さが変わるので、小さなカードの位置を合わせる
   function loop(t) {
     const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-    const reading = zk.open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
-    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); if (reading) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else toast(dt); drawMap();
+    const reading = zk.open || $('help').open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
+    if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); World.cues.splice(0).forEach(hear); if (loud !== 'off' && snd.ready) snd.run(mix.tick(t / 1000, speed)); if (zk.open) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else if (!reading) toast(dt); drawMap();
     if ((uiT -= dt) < 0) { uiT = .3; panel(); drawTree(); if (view.sel) card(); } if (view.sel) portrait();
     if ((saveT -= dt) < 0) { saveT = 10; save(); } requestAnimationFrame(loop);
   }
