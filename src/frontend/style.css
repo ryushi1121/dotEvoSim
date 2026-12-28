@@ -140,3 +140,9 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
   .z-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px}
   #z-info{min-height:112px;gap:10px}#z-pic{width:117px;height:88px}
 }
+
+/* ---------- 保存できないときのお知らせ ---------- */
+#unsaved{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;background:var(--panel);border-top:2px solid var(--red)}
+#unsaved[hidden]{display:none}
+#unsaved p{flex:1 1 240px;margin:0;font-size:14px;color:var(--text)}
+.warned #toast,.warned #b-show,.warned #card{margin-bottom:var(--warn,0)}

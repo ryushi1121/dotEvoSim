@@ -297,17 +297,21 @@
     }
 
     /* 増減 */
-    const next = sp.map(none);
+    const next = sp.map(none), M = sp.length, grp = sp.map(x => groupOf(x.g)), like = new Float64Array(M * M); // like は2種の近さ。どの土地でも、どちらから見ても同じなので、1ステップに1回だけ計算する(0 は未計算)
     for (let h = 0; h < NH; h++) {
       const live = []; for (let i = 0; i < sp.length; i++) if (sp[i].pop[h] > 0) live.push(i);
       for (const i of live) {
-        const x = sp[i], g = x.g, k = groupOf(g), n = x.pop[h];
+        const x = sp[i], g = x.g, k = grp[i], n = x.pop[h];
         let load = 0;
         for (const j of live) {
-          const o = sp[j].g; if (groupOf(o) !== k) continue;
+          if (grp[j] !== k) continue;
           if (i === j) { load += n; continue; }
-          const a = (g.size - o.size) / .2, b = (g.topt - o.topt) / 9, c = (g.hab - o.hab) / .8, d = (g.loco - o.loco + g.fly - o.fly) / .35, u = (g.dry - o.dry) / .3, f = (g.cx - o.cx) / .14;
-          load += sp[j].pop[h] * (g.cx < .3 ? clamp(1 - 3.5 * (g.cx - o.cx), .2, 1.15) : clamp(1 - .9 * (g.cx - o.cx), .6, 1.15)) * (g.c === o.c ? 1 : g.cx > .3 && g.kind === HETERO ? .4 : .6) * (.2 + .8 * Math.exp(-(a * a + b * b + c * c + d * d + f * f + u * u) / 2));
+          const o = sp[j].g; let near = like[i * M + j];
+          if (!near) {
+            const a = (g.size - o.size) / .2, b = (g.topt - o.topt) / 9, c = (g.hab - o.hab) / .8, d = ((g.loco - o.loco) + (g.fly - o.fly)) / .35, u = (g.dry - o.dry) / .3, f = (g.cx - o.cx) / .14;
+            near = like[i * M + j] = like[j * M + i] = .2 + .8 * Math.exp(-(a * a + b * b + c * c + d * d + f * f + u * u) / 2);
+          }
+          load += sp[j].pop[h] * (g.cx < .3 ? clamp(1 - 3.5 * (g.cx - o.cx), .2, 1.15) : clamp(1 - .9 * (g.cx - o.cx), .6, 1.15)) * (g.c === o.c ? 1 : g.cx > .3 && g.kind === HETERO ? .4 : .6) * near;
         }
         let w = fit(g, h, s), pred = 0;
         if (k === 3) w *= .5 + 1 / (1 + Math.exp(-2.2 * (atkOf(g) - ctx[h].def)));
@@ -565,7 +569,7 @@ if (isMind(g)) f('mind', A, '知性のめばえ', land ? 'が夜に小さな火�
 s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.eraC;
     const by = new Map(s.species.map(x => [x.id, x]));
     for (const t of s.tree) { const x = by.get(t.id); if (x) { t.g = Object.assign({}, x.g); t.at = mainHab(x); t.s.push(s.step, +x.N.toFixed(1)); if (t.s.length > 640) t.s.splice(0, 2); } }
-    s.tree = s.tree.filter(t => !t.d || (s.step - t.d < 5000 && t.d - t.b > 90 && Math.max(...t.s.filter((v, i) => i % 2)) > 1));
+    s.tree = s.tree.filter(t => !t.d || (s.step - t.d < 5000 && t.d - t.b > 90 && t.s.some((v, i) => i % 2 && v > 1)));
   }
 
   const DIS = {
