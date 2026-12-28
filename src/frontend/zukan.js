@@ -130,6 +130,21 @@
     }
     return book;
   }
+  /* 姿を変えた種が名前を引きついでいたころの記録には、別の枠に同じ名前がある。1つだけ残し、ほかは同じ語幹で付け直す。
+   * 星ごとの図鑑にも同じ記録があるので、まとめて直して名前をそろえる */
+  function tidy(book, stars) {
+    const all = [book, ...Object.values(stars)], who = new Map(), order = [...items.keys()]; let changed = false;
+    for (const b of all) for (const id in b) { const n = b[id].n; if (!who.has(n)) who.set(n, new Set()); who.get(n).add(id); }
+    for (const [n, ids] of [...who]) {
+      if (ids.size < 2) continue; const stem = [...n].slice(0, 3).join('');
+      for (const id of order.filter(id => ids.has(id)).slice(1)) {
+        const ends = Sim.ENDS[items.get(id).c]; let name = '';
+        for (let i = 0; !name; i++) { const v = stem + ['', 'ト', 'ロ', 'マ', 'リ', 'ノ'][Math.floor(i / ends.length) % 6].repeat(1 + Math.floor(i / ends.length / 6)) + ends[i % ends.length]; if (!who.has(v)) name = v; }
+        who.set(name, new Set([id])); for (const b of all) if (b[id] && b[id].n === n) { b[id].n = name; changed = true; }
+      }
+    }
+    return changed;
+  }
   const stringify = book => JSON.stringify({ v: 2, e: book });
   /* 別のタブの記録と合わせる。a にある記録を優先する */
   function merge(a, b) {
@@ -165,7 +180,7 @@
     return home.n + 'のあたり。' + (w.length ? w.join('・') + '。' : '') + (g.size > q.sz || g.cx > q.cx[1] ? '主役の座についた系統に現れる。' : '');
   }
 
-  const Zukan = { SLOTS, TOTAL, shown, total, nameOf, slotOf, progress, cover, sample, scan, backfill, parse, stringify, merge, hint, STARS, starOf, visit, seedStars, parseStars, stringifyStars, mergeStars };
+  const Zukan = { SLOTS, TOTAL, shown, total, nameOf, slotOf, progress, cover, sample, scan, backfill, parse, stringify, tidy, merge, hint, STARS, starOf, visit, seedStars, parseStars, stringifyStars, mergeStars };
   root.Zukan = Zukan;
   if (typeof module !== 'undefined') module.exports = Zukan;
 })(typeof window !== 'undefined' ? window : globalThis);

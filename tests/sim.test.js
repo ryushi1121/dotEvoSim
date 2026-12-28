@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Sim = require('../src/frontend/sim.js');
+const Zukan = require('../src/frontend/zukan.js');
 
 function run(steps) {
   const s = Sim.create();
@@ -123,4 +124,27 @@ test('種類を選ばないか、知らない名前なら、おまかせで決�
   for (let i = 0; i < 300; i++) seen.add(Sim.create().type);
   assert.deepEqual([...seen].sort(), [...names].sort());
   assert.ok(names.includes(Sim.create('ない星').type));
+});
+
+test('なかまが変わった種は、新しい名前になる。元のなかまに戻れば、元の名前に戻る', () => {
+  const s = Sim.create(), x = s.species[0], lizard = Zukan.sample('rept/lizard'), croc = Zukan.sample('rept/croc');
+  x.g = { ...lizard }; const a = x.name; x.shown = true;
+  Sim.evolve(s, x, { ...lizard, hue: 5 }); assert.equal(x.name, a);
+  Sim.evolve(s, x, { ...croc }); const b = x.name;
+  assert.notEqual(b, a); assert.equal(s.tree.find(t => t.id === x.id).n, b);
+  assert.ok(s.log.some(e => e.title === a + 'が' + b + 'に変化' && e.text.includes('ワニのなかま')));
+  Sim.evolve(s, x, { ...lizard }); assert.equal(x.name, a);
+  Sim.evolve(s, x, { ...croc }); assert.equal(x.name, b);
+});
+
+test('名前の語尾は、分類ごとに分かれている', () => {
+  const all = Object.values(Sim.ENDS).flat();
+  assert.deepEqual(Object.keys(Sim.ENDS).sort(), Object.keys(Sim.CLS).sort()); assert.equal(new Set(all).size, all.length);
+});
+
+test('進化が進んでも、1つの星で別のなかまが同じ名前で図鑑に載らない', () => {
+  for (let k = 0; k < 3; k++) {
+    const s = Sim.create(), book = {}; for (let i = 0; i < 1500; i++) { Sim.step(s); Zukan.scan(book, s); }
+    const n = Object.values(book).map(r => r.n); assert.equal(new Set(n).size, n.length, n.join());
+  }
 });

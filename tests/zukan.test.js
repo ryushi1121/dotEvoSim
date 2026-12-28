@@ -255,3 +255,19 @@ test('インクリングは隠し枠で、出会うまで一覧にも総数に�
   assert.ok(ids().includes('mind:ink')); assert.equal(Zukan.total(book), 92); assert.equal(Zukan.nameOf('mind:ink'), 'インクリング');
   assert.ok(Zukan.parse(Zukan.stringify(book)).book['mind:ink'], '読み直しても残る');
 });
+
+test('前からある図鑑の同じ名前は、全体と星ごとの図鑑でそろえて直す', () => {
+  const rec = (id, n) => ({ n, g: Zukan.sample(id), h: 6, m: 10, t: '水の星', s: 1 });
+  const book = { 'rept/lizard': rec('rept/lizard', 'クシリドン'), 'rept/croc': rec('rept/croc', 'クシリドン'), 'dino/theropod': rec('dino/theropod', 'クシリドン'), 'bird/small': rec('bird/small', 'アノトプス') };
+  const stars = { water: { 'rept/croc': rec('rept/croc', 'クシリドン') } };
+  assert.equal(Zukan.tidy(book, stars), true);
+  assert.equal(new Set(Object.values(book).map(r => r.n)).size, 4);
+  assert.equal(book['dino/theropod'].n, 'クシリドン'); assert.equal(book['bird/small'].n, 'アノトプス');
+  assert.ok(book['rept/croc'].n.startsWith('クシリ')); assert.equal(stars.water['rept/croc'].n, book['rept/croc'].n);
+  assert.equal(book['rept/croc'].m, 10); assert.equal(Zukan.tidy(book, stars), false);
+});
+
+test('同じ語幹の同名がどれだけ多くても、すべて別の名前にできる', () => {
+  const book = {}; for (const s of Zukan.SLOTS) for (const id of s.kinds) book[id] = { n: 'クシリドン', g: Zukan.sample(id), h: 6, m: 1, t: '水の星', s: 1 };
+  Zukan.tidy(book, {}); const n = Object.values(book).map(r => r.n); assert.equal(new Set(n).size, n.length);
+});

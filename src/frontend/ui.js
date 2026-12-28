@@ -432,5 +432,7 @@
   addEventListener('beforeunload', e => { save(); if (failed) e.preventDefault(); }); // 保存できないまま閉じようとしたら、ブラウザに確かめてもらう
   addEventListener('pagehide', save);
   window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) { Sim.step(S); meet(); } drain(); }, select };
-  loadZukan(); loadStars(); zCount(); showLog('chron'); size(); start(); setSpeed(1); logo($('ti-logo'), 0); openTitle('ti-main'); requestAnimationFrame(loop);
+  loadZukan(); loadStars();
+  if (Zukan.tidy(book, stars)) try { localStorage.setItem(ZKEY, Zukan.stringify(book)); localStorage.setItem(SKEY, Zukan.stringifyStars(stars)); } catch (e) { zDirty = sDirty = true; } // saveZukan は保存ずみの記録を優先するので、直した名前はそのまま書きこむ
+  zCount(); showLog('chron'); size(); start(); setSpeed(1); logo($('ti-logo'), 0); openTitle('ti-main'); requestAnimationFrame(loop);
 })();
