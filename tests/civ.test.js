@@ -181,3 +181,25 @@ test('インクリングになったあとは、衰退しても、読み直し�
 test('イカ以外の文明は、都市まで進んでもインクリングにならない', () => {
   for (const c of ['moll', 'dino']) { const s = Sim.create(), x = settle(s, c, 60); until(s, () => s.civ && s.civ.lv === 3); go(s, 5); assert.equal(Sim.sub(x.g), Sim.MIND[c]); assert.ok(!x.g.ink); }
 });
+
+test('衰退すると人の住む建物は段階に見合う数に減り、再び進むと、増やさずに建て直す', () => {
+  const s = Sim.create(), x = settle(s, 'dino', 90); let most = 0;
+  for (let i = 0; i < 6; i++) {
+    until(s, () => s.civ && s.civ.lv === 1); go(s, 100);
+    const at = s.civ.sites.map(q => q.slice()); assert.equal(at.length, 3); assert.equal(Sim.homes(s.civ), 3); most = Math.max(most, at.length);
+    set(x, 5); until(s, () => s.civ.lv === 0, 300); assert.equal(Sim.homes(s.civ), 0, 'めばえに戻ったら、だれも住んでいない'); assert.deepEqual(s.civ.sites, at, '跡は残る');
+    set(x, 90); until(s, () => s.civ.lv === 1); assert.deepEqual(s.civ.sites, at, '同じ場所に建て直す');
+  }
+  until(s, () => s.civ.lv === 2); assert.equal(s.civ.sites.length, 6, '跡がなくなってから、新しい場所に建てる');
+});
+
+test('衰退してめばえに戻った文明が滅んでも、建物の跡は遺跡として残る', () => {
+  const s = Sim.create(), x = settle(s, 'dino', 90); until(s, () => s.civ && s.civ.lv === 1); go(s, 100);
+  set(x, 5); until(s, () => s.civ.lv === 0, 300); const at = s.civ.sites.map(q => q[0]);
+  set(x, 0); go(s, 60); assert.equal(s.civ, null); assert.deepEqual(s.ruins.map(r => r[0]), at);
+});
+
+test('前の版で建てすぎた家も、段階に見合う数だけに人が住む', () => {
+  const v = { lv: 1, sites: Array.from({ length: 12 }, (_, i) => [1500 + i * 40, 5]) };
+  assert.equal(Sim.homes(v), 3); assert.equal(Sim.homes(Object.assign({}, v, { lv: 5 })), 12);
+});

@@ -359,7 +359,8 @@
     if (!v) return; const col = townCol(v), C = v.sea ? SEA_C : LAND_C;
     if (!v.lv && v.sea) { const x = pile(); if (x > 0 && near(x)) { const p = stand(x - 5, 10, true, C.stoneD); p(C.stoneD, 0, 3, 10, 3); p(C.stone, 1, 6, 7, 3); p(C.stoneD, 2, 9, 5, 3); p(col, 3, 11, 3, 2); } }
     v.sites.forEach(([x, h], i) => {
-      if (!near(x)) return; const wet = terrainWet(x), k = Math.min(Math.floor(i / 3) + 1, Math.max(1, v.lv)), L = x - 14; // 早くからある場所ほど古い建物。衰退すると、新しい建物は使えなくなる
+      if (!near(x)) return; if (i >= Sim.homes(v)) { ruin(x, h, Math.floor(i / 3) + 1); return; } // 衰退で空いた建物
+      const wet = terrainWet(x), k = Math.min(Math.floor(i / 3) + 1, Math.max(1, v.lv)), L = x - 14; // 早くからある場所ほど古い建物
       if (v.lv >= 5 && i === 0) pad(L, C, wet, v.sea, col, v !== S.civ);
       else if (k === 1) { const f = v.lv >= 3 ? house : hut; f(L, C, wet, col); f(L + 15, C, wet, col); }
       else if (k === 2) field(L + 1, C, wet, v.sea);
