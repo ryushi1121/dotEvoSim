@@ -2,22 +2,13 @@
 (function (root) {
   'use strict';
   const Sim = root.Sim || require('./sim.js');
-  const { CLS, MIND, BRANCH } = Sim;
+  const { CLS, MIND, BRANCH, BIO } = Sim;
   const MET = .8; // できごと欄の「○○の登場」と同じ基準にして、お知らせと図鑑の食い違いを防ぐ
 
   const ANIMAL = ['mamm', 'bird', 'dino', 'rept', 'amph', 'fish', 'insc', 'arac', 'arth', 'moll', 'worm', 'cnid'];
   const OTHER = ['angi', 'gymn', 'fern', 'moss', 'alga', 'cyan', 'prot', 'bact'];
-  const slot = (group, mind) => c => ({ id: mind ? 'mind:' + c : c, c, mind, group });
-  const SLOTS = [
-    ...ANIMAL.map(slot('動物', false)),
-    ...OTHER.map(slot('植物・微生物', false)),
-    ...ANIMAL.filter(c => MIND[c]).map(slot('知性を持つもの', true))
-  ];
-  const byId = new Map(SLOTS.map(s => [s.id, s]));
-  const nameOf = id => { const s = byId.get(id); return s.mind ? MIND[s.c] : CLS[s.c].n; };
-
   /* ---------- 影の見本 ----------
-   * 出会う前は遺伝子がないので、その分類らしい形を決めておく */
+   * 出会う前は遺伝子がないので、そのなかまらしい形を決めておく */
   const PLAIN = { cx: .5, size: .4, hab: 4.1, dry: .3, topt: 18, diet: .2, loco: .4, armor: 0, sense: .3, fly: 0, warm: 0, hue: 120, hue2: 200, neck: .4, tail: .5, bulk: .5, crest: .3, pat: .2, legs: .6, seed: 7 };
   const LOOK = {
     bact: { cx: .05, size: .1, hab: 0 }, cyan: { cx: .08, size: .1, hab: 1 }, alga: { cx: .3, hab: 1.5 }, moss: { cx: .3, size: .2, hab: 3.5 }, fern: { cx: .45, size: .5 }, gymn: { cx: .6, size: .9 }, angi: { cx: .75, size: .8, crest: .8 },
@@ -25,20 +16,57 @@
     insc: { size: .27, fly: .6 }, fish: { size: .5, hab: 1, loco: .6 }, amph: { hab: 3.5, tail: .2 }, rept: { cx: .65, size: .5 }, dino: { cx: .75, size: .9, diet: .8 }, bird: { cx: .85, size: .35, fly: .7, warm: .8 }, mamm: { cx: .8, size: .5, warm: .8 }
   };
   const WISE = { cx: .95, sense: .9, size: .5, fly: 0, armor: .1, diet: .5 };
+
+  /* ---------- なかま ----------
+   * 分類ごとの [ID, Sim.sub が返す名前, LOOK から変えるところ]。前にあるものほど、枠の絵に選ばれやすい。
+   * 翼竜とコウモリは、今の sim.js では翼が育たず出現できないので入れていない */
+  const KINDS = {
+    mamm: [['deer', 'シカ・ウマのなかま', { neck: .8, legs: .95, bulk: .15, tail: .3 }], ['mouse', 'ネズミのなかま', { size: .15, legs: .15, tail: 1 }], ['goat', 'ヤギのなかま', { topt: 8, hab: 4.7, dry: .5, size: .4, legs: .7, bulk: .3, crest: .8, tail: .1 }], ['camel', 'ラクダのなかま', { dry: .95, hab: 4.5, neck: 1, legs: 1, bulk: .5 }], ['elephant', 'ゾウ・サイのなかま', { size: .9 }], ['mammoth', 'マンモスのなかま', { size: .9, topt: 0, hab: 4.9, dry: .55 }],
+      ['wolf', 'オオカミ・ネコのなかま', { diet: .8, legs: .6, bulk: .1, tail: 1, neck: .2 }], ['weasel', 'イタチのなかま', { diet: .8, size: .2, legs: .1, bulk: 0, tail: .9, neck: .5 }], ['snowcat', 'ユキヒョウ・シロクマのなかま', { diet: .8, topt: 0, hab: 4.9, dry: .55 }], ['whale', 'クジラのなかま', { hab: 1, dry: 0, size: .9 }], ['dolphin', 'イルカ・アザラシのなかま', { hab: 1, dry: 0, size: .45 }]],
+    bird: [['small', '小鳥のなかま', { size: .2 }], ['eagle', 'ワシのなかま', { diet: .8 }], ['ostrich', 'ダチョウのなかま', { fly: 0, size: .5, hab: 4.3, dry: .55 }], ['terror', '恐鳥のなかま', { fly: 0, size: .75, diet: .8 }], ['penguin', 'ペンギンのなかま', { fly: 0, hab: 2.4, dry: 0, topt: 4 }]],
+    dino: [['theropod', '獣脚類(肉食恐竜)', {}], ['sauropod', '竜脚類(首の長い恐竜)', { diet: .1, neck: .8 }], ['armored', '鎧竜・角竜のなかま', { diet: .1, armor: .6 }], ['ornithopod', '鳥脚類のなかま', { diet: .1, neck: .3, size: .5 }]],
+    rept: [['lizard', 'トカゲのなかま', { size: .3 }], ['turtle', 'カメのなかま', { armor: .6 }], ['snake', 'ヘビのなかま', { legs: .1 }], ['croc', 'ワニのなかま', { size: .75, diet: .8, hab: 3.5, dry: .1 }], ['monitor', 'オオトカゲのなかま', { size: .75, diet: .8, hab: 4.3, dry: .55 }], ['desert', 'サバクトカゲのなかま', { size: .3, hab: 4.5, dry: .95 }], ['plesiosaur', '首長竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .8 }], ['ichthyosaur', '魚竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .2 }]],
+    amph: [['frog', 'カエルのなかま', {}], ['newt', 'サンショウウオのなかま', { tail: .8 }], ['bigfrog', '巨大カエルのなかま', { size: .7 }], ['bignewt', '巨大サンショウウオのなかま', { size: .7, tail: .8 }]],
+    fish: [['bony', '硬骨魚のなかま', {}], ['shark', 'サメのなかま', { size: .7, diet: .8 }], ['armored', '甲冑魚のなかま', { armor: .6 }]],
+    insc: [['dragonfly', 'トンボのなかま', {}], ['beetle', '甲虫のなかま', { armor: .5 }], ['ant', 'アリのなかま', { fly: 0 }], ['bigdragonfly', '巨大トンボのなかま', { size: .6 }], ['bigbeetle', '巨大甲虫のなかま', { size: .6, armor: .5, fly: 0 }], ['bigant', '巨大アリのなかま', { size: .6, fly: 0 }]],
+    arac: [['spider', 'クモのなかま', {}], ['scorpion', 'サソリのなかま', { tail: .8, hab: 4.5, dry: .95 }], ['bigspider', '巨大クモのなかま', { size: .55 }], ['bigscorpion', '巨大サソリのなかま', { size: .55, tail: .8, hab: 4.5, dry: .95 }]],
+    arth: [['crab', 'カニのなかま', {}], ['trilobite', '三葉虫のなかま', { cx: .3 }], ['shrimp', 'エビのなかま', { neck: .8, hab: 1 }], ['landcrab', '陸ガニのなかま', { hab: 3.1 }], ['bigcrab', '巨大ガニ', { size: .7 }]],
+    moll: [['ammonite', 'アンモナイトのなかま', {}], ['seasnail', '巻貝のなかま', { neck: .3 }], ['squid', 'イカ・タコのなかま', { cx: .55 }], ['snail', 'カタツムリのなかま', { cx: .4, hab: 3.5, size: .3 }], ['bigsnail', '巨大カタツムリ', { cx: .6, hab: 3.5, size: .64 }], ['walker', '陸を歩くタコ', { cx: .7, hab: 3.5 }]],
+    worm: [['rag', 'ゴカイのなかま', {}], ['earth', 'ミミズのなかま', { hab: 3.5 }]],
+    cnid: [['jelly', 'クラゲのなかま', {}]],
+    angi: [['tree', '花の咲く木', {}], ['flower', '草花', { size: .3 }], ['acacia', 'アカシアのなかま', { hab: 4.3, dry: .55 }], ['meadow', '草原の草花', { size: .3, hab: 4.3, dry: .55 }], ['cactus', 'サボテンのなかま', { size: .4, hab: 4.5, dry: .95 }], ['birch', 'シラカバのなかま', { topt: 5, hab: 4.7, dry: .5 }], ['alpine', '高山の花', { size: .25, topt: 5, hab: 4.7, dry: .5 }]],
+    gymn: [['conifer', '針葉樹のなかま', {}], ['snow', '雪に耐える針葉樹', { topt: -2, hab: 4.9, dry: .55 }], ['cycad', 'ソテツのなかま', { size: .35 }]],
+    fern: [['tree', '木のようなシダ', {}], ['fern', 'シダ', { size: .3 }]],
+    moss: [['moss', 'コケ', {}]],
+    alga: [['seaweed', '海藻', {}], ['single', '単細胞の藻', { cx: .15, size: .15 }]],
+    cyan: [['microbe', '光合成をする微生物', {}]],
+    prot: [['amoeba', 'アメーバのなかま', { diet: .1 }], ['hunter', 'ゾウリムシのような狩人', { diet: .8 }]],
+    bact: [['microbe', '化学合成の微生物', {}]]
+  };
+
+  const plain = group => c => ({ id: c, c, mind: false, group, kinds: KINDS[c].map(k => c + '/' + k[0]) });
+  const SLOTS = [
+    ...ANIMAL.map(plain('動物')), ...OTHER.map(plain('植物・微生物')),
+    ...ANIMAL.filter(c => MIND[c]).map(c => ({ id: 'mind:' + c, c, mind: true, group: '知性を持つもの', kinds: ['mind:' + c] }))
+  ];
+  const slots = new Map(SLOTS.map(s => [s.id, s])), items = new Map(), byName = new Map();
+  for (const s of SLOTS) if (s.mind) items.set(s.id, { c: s.c, mind: true, n: MIND[s.c], look: s.c === 'moll' ? { hab: 3.5 } : s.c === 'arth' ? { hab: 3.1 } : s.c === 'bird' ? { fly: .6 } : {} });
+    else KINDS[s.c].forEach(([, n, look], i) => { items.set(s.kinds[i], { c: s.c, mind: false, n, look }); byName.set(s.c + ' ' + n, s.kinds[i]); });
+  const TOTAL = items.size;
+  const nameOf = id => items.has(id) ? items.get(id).n : CLS[slots.get(id).c].n;
+  const slotOf = id => slots.has(id) ? id : items.get(id).c;
+  const idOf = g => Sim.isMind(g) ? 'mind:' + g.c : byName.get(g.c + ' ' + Sim.sub(g)) || '';
   function sample(id) {
-    const { c, mind } = byId.get(id), g = Object.assign({}, PLAIN, LOOK[c], { c, kind: CLS[c].k });
-    if (mind) Object.assign(g, WISE, c === 'moll' ? { hab: 3.5 } : c === 'arth' ? { hab: 3.1 } : c === 'bird' ? { fly: .6 } : {});
-    return g;
+    const { c, mind, look } = items.get(id) || items.get(slots.get(id).kinds[0]);
+    return Object.assign({}, PLAIN, LOOK[c], mind ? WISE : {}, look, { c, kind: CLS[c].k });
   }
+  function progress(book, id) { const k = slots.get(id).kinds; return [k.filter(i => book[i]).length, k.length]; }
+  const cover = (book, id) => slots.get(id).kinds.find(i => book[i]) || '';
 
   /* ---------- 出会いの判定 ---------- */
   function add(book, g, name, home, myr, type) {
-    const got = [];
-    for (const id of Sim.isMind(g) ? [g.c, 'mind:' + g.c] : [g.c]) {
-      if (book[id] || !byId.has(id)) continue;
-      book[id] = { n: name, g: Object.assign({}, g), h: home, m: myr, t: type || '名もない星', s: 0 }; got.push(id);
-    }
-    return got;
+    const id = idOf(g); if (!id || book[id]) return [];
+    book[id] = { n: name, g: Object.assign({}, g), h: home, m: myr, t: type || '名もない星', s: 0 }; return [id];
   }
   function scan(book, s) {
     const got = [];
@@ -57,36 +85,51 @@
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const RATIO = ['cx', 'size', 'dry', 'diet', 'loco', 'armor', 'sense', 'fly', 'warm', 'neck', 'tail', 'bulk', 'crest', 'pat', 'legs'], FREE = ['topt', 'hue', 'hue2', 'seed'];
   /* 範囲の外の値は、絵を描くときに画面が固まるおそれがあるので受けつけない */
-  function valid(id, r) {
-    const q = byId.get(id); if (!q || !isObj(r) || !isObj(r.g)) return false; const g = r.g;
-    return g.c === q.c && g.kind === CLS[q.c].k && RATIO.every(k => g[k] >= 0 && g[k] <= 1 && typeof g[k] === 'number') && FREE.every(k => Number.isFinite(g[k])) && Number.isFinite(g.hab) && g.hab >= 0 && g.hab <= 5
-      && (!q.mind || Sim.isMind(g)) && typeof r.n === 'string' && typeof r.t === 'string' && Number.isFinite(r.m) && Number.isInteger(r.h) && r.h >= 0 && r.h < Sim.NH;
+  function valid(r) {
+    if (!isObj(r) || !isObj(r.g) || !Object.hasOwn(CLS, r.g.c)) return false; const g = r.g;
+    return g.kind === CLS[g.c].k && RATIO.every(k => typeof g[k] === 'number' && g[k] >= 0 && g[k] <= 1) && FREE.every(k => Number.isFinite(g[k])) && Number.isFinite(g.hab) && g.hab >= 0 && g.hab <= 5
+      && typeof r.n === 'string' && typeof r.t === 'string' && Number.isFinite(r.m) && Number.isInteger(r.h) && r.h >= 0 && r.h < Sim.NH;
   }
   function parse(text) {
     if (text === null) return { book: {}, broken: false };
     let d; try { d = JSON.parse(text); } catch (e) { return { book: {}, broken: true }; }
     if (!isObj(d) || !isObj(d.e)) return { book: {}, broken: true };
-    const book = {}; for (const id of Object.keys(d.e)) if (valid(id, d.e[id])) { const { n, g, h, m, t, s } = d.e[id]; book[id] = { n, g, h, m, t, s: s ? 1 : 0 }; }
+    const book = {};
+    for (const key of Object.keys(d.e)) {
+      const r = d.e[key]; if (!valid(r)) continue;
+      const id = idOf(r.g), old = d.v === 1 && key === r.g.c && !Sim.isMind(r.g); // 前の形式は分類ごとに1件だったので、遺伝子からなかまを決める
+      if (!id || (id !== key && !old)) continue;
+      const { n, g, h, m, t, s } = r; book[id] = { n, g, h, m, t, s: s ? 1 : 0 };
+    }
     return { book, broken: false };
   }
-  const stringify = book => JSON.stringify({ v: 1, e: book });
+  const stringify = book => JSON.stringify({ v: 2, e: book });
   /* 別のタブの記録と合わせる。a にある記録を優先する */
   function merge(a, b) {
-    const o = {}; for (const { id } of SLOTS) { const x = a[id] || b[id]; if (x) o[id] = Object.assign({}, x, { s: (a[id] && a[id].s) || (b[id] && b[id].s) ? 1 : 0 }); }
+    const o = {}; for (const id of items.keys()) { const x = a[id] || b[id]; if (x) o[id] = Object.assign({}, x, { s: (a[id] && a[id].s) || (b[id] && b[id].s) ? 1 : 0 }); }
     return o;
   }
 
   /* ---------- ヒント ---------- */
   const EARLY = { bact: '星に最初に生まれる命。', cyan: '太陽の光を食べはじめた、小さな命。', prot: '酸素がたまりはじめると現れる、小さな命。' };
   function hint(book, id) {
-    const { c, mind } = byId.get(id);
+    const { c, mind, kinds } = slots.get(slotOf(id));
     if (mind) return '主役の座を長く守った系統に、知性がめばえることがある。';
+    if (!slots.has(id) && kinds.some(i => book[i])) return clue(sample(id));
     if (EARLY[c]) return EARLY[c];
     const from = BRANCH.find(b => b[1] === c)[0];
-    return (book[from] ? CLS[from].n : 'まだ見ぬ生き物') + 'から枝分かれする。';
+    return (cover(book, from) ? CLS[from].n : 'まだ見ぬ生き物') + 'から枝分かれする。';
+  }
+  /* 見本の特徴を言葉にする。ふだんの上限を超える体は、主役にしか許されない(sim.js の gate) */
+  function clue(g) {
+    const q = CLS[g.c], far = b => Math.abs(b.ax - g.hab) + (b.ax >= 3 ? Math.abs(b.dry - g.dry) : 0), home = BIO.reduce((a, b) => far(b) < far(a) ? b : a), w = [];
+    if (g.size > .6) w.push('大きな体'); else if (g.size < .25) w.push('小さな体');
+    if (g.kind === Sim.HETERO) w.push(Sim.FOOD(g));
+    if (g.fly > .4) w.push('空を飛ぶ'); if (g.armor > .35) w.push('かたい体'); if (g.topt < 9) w.push('寒さに強い'); if (g.dry > .75) w.push('乾きに強い');
+    return home.n + 'のあたり。' + (w.length ? w.join('・') + '。' : '') + (g.size > q.sz || g.cx > q.cx[1] ? '主役の座についた系統に現れる。' : '');
   }
 
-  const Zukan = { SLOTS, nameOf, sample, scan, backfill, parse, stringify, merge, hint };
+  const Zukan = { SLOTS, TOTAL, nameOf, slotOf, progress, cover, sample, scan, backfill, parse, stringify, merge, hint };
   root.Zukan = Zukan;
   if (typeof module !== 'undefined') module.exports = Zukan;
 })(typeof window !== 'undefined' ? window : globalThis);

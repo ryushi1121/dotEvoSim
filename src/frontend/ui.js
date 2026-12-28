@@ -116,7 +116,7 @@
   }
 
   /* ---------- 生き物図鑑 ---------- */
-  const ZKEY = 'dot-planet-zukan', zk = $('zukan'), zpics = new Map(); let book = {}, zSel = '', zDirty = false;
+  const ZKEY = 'dot-planet-zukan', zk = $('zukan'), zpics = new Map(); let book = {}, zSel = '', zIn = '', zDirty = false;
   function readZukan() { try { return Zukan.parse(localStorage.getItem(ZKEY)); } catch (e) { return { book: {}, broken: false }; } }
   function loadZukan() {
     const r = readZukan(); book = r.book;
@@ -127,7 +127,7 @@
     try { localStorage.setItem(ZKEY, Zukan.stringify(book)); zDirty = false; } catch (e) { zDirty = true; }
     $('z-error').hidden = !zDirty; zCount();
   }
-  function zCount() { const n = Object.keys(book).length + ' / ' + Zukan.SLOTS.length; $('z-count').textContent = $('z-total').textContent = n; $('z-new').hidden = !Object.values(book).some(r => !r.s); }
+  function zCount() { const n = Object.keys(book).length + ' / ' + Zukan.TOTAL; $('z-count').textContent = $('z-total').textContent = n; $('z-new').hidden = !Object.values(book).some(r => !r.s); }
   function meet(old) { if ((old ? Zukan.backfill : Zukan.scan)(book, S).length) saveZukan(); }
   function zPic(id) {
     const r = book[id], key = r ? id : '?' + id; let p = zpics.get(key); if (p) return p;
@@ -136,29 +136,43 @@
     zpics.set(key, p); return p;
   }
   function zPaint(c, id, i) { const r = book[id], p = zPic(id); paintPic(c, p.frames[i % p.frames.length], p.s, p.g, r ? SKY[r.h] : '#11152a', r ? GROUND[r.h] : ''); }
-  function zList() {
-    const groups = new Map();
-    for (const { id, group: name } of Zukan.SLOTS) {
-      if (!groups.has(name)) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = name; d.className = 'z-grid'; groups.set(name, [h, d]); }
-      const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), r = book[id];
-      c.width = 88; c.height = 66; c.setAttribute('aria-hidden', 'true'); t.textContent = r ? Zukan.nameOf(id) : '？？？'; b.dataset.id = id; b.className = r ? '' : 'yet'; if (!r) b.setAttribute('aria-label', 'まだ出会っていない生き物'); b.append(c, t);
-      if (r && !r.s) { const n = document.createElement('em'); n.textContent = 'NEW'; b.append(n); }
-      groups.get(name)[1].append(b); zPaint(c, id, 0);
-    }
-    $('z-list').replaceChildren(...[...groups.values()].flat());
+  function zTile(id, slot) {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), pic = slot ? Zukan.cover(book, slot.id) || slot.kinds[0] : id, r = book[pic];
+    c.width = 88; c.height = 66; c.setAttribute('aria-hidden', 'true'); t.textContent = r ? Zukan.nameOf(id) : '？？？'; b.dataset.id = id; b.className = r ? '' : 'yet'; if (!r) b.setAttribute('aria-label', 'まだ出会っていない生き物'); b.append(c, t);
+    if (r && slot && slot.kinds.length > 1) { const n = document.createElement('small'); n.textContent = Zukan.progress(book, id).join(' / '); b.append(n); }
+    if (slot ? slot.kinds.some(i => book[i] && !book[i].s) : r && !r.s) { const n = document.createElement('em'); n.textContent = 'NEW'; b.append(n); }
+    zPaint(c, pic, 0); return b;
   }
+  /* c が空なら分類の一覧、分類なら、そのなかまの一覧 */
+  function zList(c) {
+    zIn = c; const groups = new Map(), kinds = c ? Zukan.SLOTS.find(s => s.id === c).kinds : [];
+    $('z-nav').hidden = !c; if (c) { $('z-class').textContent = Sim.CLS[c].n; $('z-class').style.color = Sim.CLS[c].col; $('z-part').textContent = Zukan.progress(book, c).join(' / '); }
+    for (const [name, id, slot] of c ? kinds.map(id => ['', id]) : Zukan.SLOTS.map(s => [s.group, s.id, s])) {
+      if (!groups.has(name)) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = name; d.className = 'z-grid'; groups.set(name, name ? [h, d] : [d]); }
+      groups.get(name).at(-1).append(zTile(id, slot));
+    }
+    $('z-list').replaceChildren(...[...groups.values()].flat()); $('z-list').scrollTop = 0;
+  }
+  const zButton = id => $('z-list').querySelector('button[data-id="' + id + '"]');
   function zShow(id) {
-    zSel = id; for (const b of $('z-list').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
-    const r = book[id], q = Sim.CLS[Zukan.SLOTS.find(s => s.id === id).c]; $('z-name').textContent = r ? Zukan.nameOf(id) : '？？？'; $('z-name').style.color = r ? q.col : '';
-    $('z-sp').textContent = r ? r.n + (Sim.sub(r.g) === Zukan.nameOf(id) ? '' : '／' + Sim.sub(r.g)) : 'まだ出会っていない'; $('z-when').textContent = r ? r.t + 'の' + Sim.fmt(r.m) + 'に出会った' : Zukan.hint(book, id);
-    $('z-life').textContent = r ? lifeOf(r.g, r.h) : ''; zPaint($('z-pic'), id, 0);
+    const slot = Zukan.SLOTS.find(s => s.id === id), one = slot ? Zukan.cover(book, id) || slot.kinds[0] : id, r = book[one]; zSel = one;
+    for (const b of $('z-list').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+    $('z-name').textContent = r ? Zukan.nameOf(one) : '？？？'; $('z-name').style.color = r ? Sim.CLS[r.g.c].col : '';
+    $('z-sp').textContent = r ? r.n : 'まだ出会っていない'; $('z-when').textContent = r ? r.t + 'の' + Sim.fmt(r.m) + 'に出会った' : Zukan.hint(book, id);
+    $('z-life').textContent = r ? lifeOf(r.g, r.h) : ''; zPaint($('z-pic'), one, 0);
+  }
+  const zNext = ids => ids.find(i => book[i] && !book[i].s) || ids.find(i => book[i]) || ids[0];
+  function zPick(id) {
+    const slot = zIn ? null : Zukan.SLOTS.find(s => s.id === id);
+    if (slot && slot.kinds.length > 1 && Zukan.cover(book, id)) { zList(id); zShow(zNext(slot.kinds)); $('z-back').focus(); } else zShow(id);
   }
   function openZukan() {
-    if (zDirty) saveZukan(); zpics.clear(); zList(); zk.showModal(); $('z-list').scrollTop = 0;
-    const first = f => Zukan.SLOTS.find(s => book[s.id] && f(book[s.id])); zShow((first(r => !r.s) || first(() => true) || Zukan.SLOTS[0]).id);
+    if (zDirty) saveZukan(); zpics.clear(); zList(''); zk.showModal();
+    zShow(Zukan.slotOf(zNext(Zukan.SLOTS.flatMap(s => s.kinds))));
   }
+  $('z-back').addEventListener('click', () => { const c = zIn; zList(''); zShow(c); zButton(c).focus(); });
   $('b-zukan').addEventListener('click', openZukan); $('z-x').addEventListener('click', () => zk.close());
-  $('z-list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) zShow(b.dataset.id); });
+  $('z-list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) zPick(b.dataset.id); });
   zk.addEventListener('close', () => { let n = 0; for (const r of Object.values(book)) if (!r.s) { r.s = 1; n++; } if (n) saveZukan(); });
 
   /* ---------- 系統樹 ----------
