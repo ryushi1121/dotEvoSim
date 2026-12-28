@@ -5,7 +5,8 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* 世界の上に足す空の高さ。陸を見るとき、生き物のいない地中の代わりに空を見せるため。シミュレーションの座標は変えず、y が負の場所として描く */
   const SKY = 96;
-  const buf = document.createElement('canvas'); buf.width = W; buf.height = H + SKY; const bx = buf.getContext('2d'); bx.translate(0, SKY);
+  /* 世界全体を毎回写すと重いので、buf には見えている幅だけを描く。[seen0, seen1] は、いま buf に描いてある範囲 */
+  const buf = document.createElement('canvas'); buf.width = 512; buf.height = H + SKY; const bx = buf.getContext('2d'); let seen0 = 0, seen1 = 0;
   const sky = document.createElement('canvas'); sky.width = W; sky.height = H + SKY; const sx = sky.getContext('2d'); const skyI = sx.createImageData(W, H + SKY);
   const gnd = document.createElement('canvas'); gnd.width = W; gnd.height = H; const gx = gnd.getContext('2d'); const gndI = gx.createImageData(W, H);
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
@@ -428,6 +429,7 @@
     if ((syncT -= dt) < 0) { syncT = .4; sync(); } if ((bgT -= dt) < 0) { bgT = .35; paintBG(); } else { const [a, b] = V(); if (a < painted[0] || b > painted[1]) paintBG(); }
     moveActors(dt);
     const sea = Math.round(sm.sea), nt = nightness(), erupt = S.shocks.some(q => q.type === 'erupt'), ice = S.shocks.some(q => q.type === 'ice'), [v0, v1] = V(), vw = v1 - v0;
+    if (buf.width < vw) buf.width = Math.min(W, Math.ceil(vw * 1.25)); bx.setTransform(1, 0, 0, 1, -v0, SKY); seen0 = v0; seen1 = v1;
 
     bx.drawImage(sky, v0, 0, vw, H + SKY, v0, -SKY, vw, H + SKY);
     const dim = clamp(sm.light, 0, 1);
@@ -490,7 +492,8 @@
     const [hw, hh] = fitCam(cv); if (led) { launch.px = view.x; launch.pz = view.z; launch.top = view.y - hh; } const z = view.z, c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
     const j = shake > 0 ? Math.round(Math.sin(clock * 60) * 2 * Math.min(1, shake)) * z : 0;
     const ox = Math.round((hw - view.x) * z) + j, oy = Math.round((hh - view.y) * z);
-    c.fillStyle = '#14182b'; c.fillRect(0, 0, cv.width, cv.height); { const a = Math.max(0, Math.floor(view.x - hw) - 3), b = Math.min(W, Math.ceil(view.x + hw) + 3); c.drawImage(buf, a, 0, b - a, H + SKY, ox + a * z, oy - SKY * z, (b - a) * z, (H + SKY) * z); }
+    { const a = Math.max(0, Math.floor(view.x - hw) - 3), b = Math.min(W, Math.ceil(view.x + hw) + 3); if (a < seen0 || b > seen1) frame(0); // カメラが大きく動いて、まだ描いていない所が見えるとき
+      c.fillStyle = '#14182b'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(buf, a - seen0, 0, b - a, H + SKY, ox + a * z, oy - SKY * z, (b - a) * z, (H + SKY) * z); }
     if (view.sel) { c.fillStyle = '#ffe08a'; for (const a of actors) if (a.sp.id === view.sel && a.a > .5) { let [x, y, w, h] = box(a); x = Math.round(ox + (x - 1) * z); y = Math.round(oy + (y - 1) * z); w = Math.round((w + 2) * z); h = Math.round((h + 2) * z); const l = Math.round(2 * z), t = Math.max(1, Math.floor(z / 2)); for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { c.fillRect(px, py, l * dx, t * dy); c.fillRect(px, py, t * dx, l * dy); } } }
     view.ox = ox; view.oy = oy;
   }

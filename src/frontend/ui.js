@@ -5,7 +5,17 @@
   let S = load() || Sim.create(), speed = 1, lastSpeed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
 
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); Sim.splitLog(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
+  /* 保存できなくても遊べるが、気づかずに閉じると歩みが消えるので、画面で知らせる。savedAt は最後に保存できた時点(まだ一度もなければ null) */
+  let savedAt = S.step ? S.myr : null, failed = false;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); failed = false; savedAt = S.myr; } catch (e) { failed = true; }
+    if (zDirty) saveZukan(); if (sDirty) saveStars(); warn();
+  }
+  function warn() {
+    const bad = failed || zDirty || sDirty, p = $('unsaved').firstElementChild, t = !bad ? '' : (failed ? '星を保存できていません。いま閉じると、' + (savedAt === null ? 'この星の歩み' : Sim.fmt(savedAt) + 'より後の歩み') + 'が消えます。' : '図鑑の新しい記録を保存できていません。') + 'ブラウザの空き容量や設定を確かめてください。';
+    if (p.textContent !== t) p.textContent = t; $('unsaved').hidden = !bad; $('scene').classList.toggle('warned', bad); // 同じ文を入れ直すと、読み上げが何度もくり返される
+    $('scene').style.setProperty('--warn', $('unsaved').offsetHeight + 'px');
+  }
 
   /* ---------- 環境スライダー ---------- */
   const SL = [
@@ -29,7 +39,7 @@
   $('b-hide').addEventListener('click', () => bare(true)); $('b-show').addEventListener('click', () => bare(false));
   $('reset').addEventListener('click', e => {
     if (!armed) { armed = setTimeout(() => { armed = 0; e.target.textContent = '新しい星ではじめる'; }, 3500); e.target.textContent = 'もう一度押すと次の星へ'; return; }
-    clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); toastQ = []; toastT = 0; start(); save();
+    clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); savedAt = null; toastQ = []; toastT = 0; start(); save();
   });
   addEventListener('keydown', e => {
     if ($('zukan').open || e.target === $('zukan')) return; // 図鑑を見ている間に、うしろの星を動かさない
@@ -134,12 +144,12 @@
   function saveStars() {
     const r = readStars(); if (r) stars = Zukan.mergeStars(r.stars, stars);
     try { localStorage.setItem(SKEY, Zukan.stringifyStars(stars)); sDirty = false; } catch (e) { sDirty = true; }
-    $('z-error').hidden = !zDirty && !sDirty;
+    $('z-error').hidden = !zDirty && !sDirty; warn();
   }
   function saveZukan() {
     book = Zukan.merge(readZukan().book, book); // 別のタブで増えた記録を消さない
     try { localStorage.setItem(ZKEY, Zukan.stringify(book)); zDirty = false; } catch (e) { zDirty = true; }
-    $('z-error').hidden = !zDirty && !sDirty; zCount();
+    $('z-error').hidden = !zDirty && !sDirty; warn(); zCount();
   }
   function zCount() { const n = Object.keys(book).length + ' / ' + Zukan.total(book); $('z-count').textContent = $('z-total').textContent = n; $('z-new').hidden = !Object.values(book).some(r => !r.s); }
   function meet(old) { if ((old ? Zukan.backfill : Zukan.scan)(book, S).length) saveZukan(); if (Zukan.visit(stars, S, old)) saveStars(); }
@@ -337,6 +347,8 @@
     if ((uiT -= dt) < 0) { uiT = .3; panel(); drawTree(); if (view.sel) card(); } if (view.sel) portrait();
     if ((saveT -= dt) < 0) { saveT = 10; save(); } requestAnimationFrame(loop);
   }
+  $('b-save').addEventListener('click', save);
+  addEventListener('beforeunload', e => { save(); if (failed) e.preventDefault(); }); // 保存できないまま閉じようとしたら、ブラウザに確かめてもらう
   addEventListener('pagehide', save);
   window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) { Sim.step(S); meet(); } drain(); }, select };
   loadZukan(); loadStars(); zCount(); showLog('chron'); size(); start(); setSpeed(1); requestAnimationFrame(loop);
