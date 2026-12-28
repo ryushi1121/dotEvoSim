@@ -76,10 +76,35 @@
     <ol id="chron" class="log" aria-label="年表"></ol>
     <ol id="log" class="log" aria-label="誕生と絶滅"></ol>
     <button id="reset">新しい星ではじめる</button>
+    <button id="b-title">タイトルにもどる</button>
     <h2>これまでの星</h2>
     <ol id="past"></ol>
   </section>
 </main>
+<section id="title" aria-label="タイトル">
+  <div id="ti-main">
+    <h1><canvas id="ti-logo" width="176" height="64" role="img" aria-label="Pixel Stella"></canvas></h1>
+    <p>命が生まれ、進化していく星を眺めるゲーム</p>
+    <nav id="ti-menu" aria-label="メニュー">
+      <button id="ti-go"><b>つづきから</b><small id="ti-now"></small></button>
+      <button id="ti-new"><b>新しい星</b><small>星の種類を選んではじめる</small></button>
+      <button id="ti-past"><b>これまでの星</b><small id="ti-count"></small></button>
+      <button id="ti-zukan"><b>生き物図鑑</b><small id="ti-book"></small></button>
+      <button id="ti-help"><b>遊び方</b></button>
+    </nav>
+  </div>
+  <div id="ti-pick" hidden>
+    <header><button class="ti-back">もどる</button><h2 tabindex="-1">どんな星にする？</h2></header>
+    <div id="ti-stars" class="z-grid"></div>
+    <section id="ti-info" aria-live="polite"><h3 id="ti-name"></h3><p id="ti-text"></p></section>
+    <p id="ti-warn" hidden></p>
+    <button id="ti-start">この星ではじめる</button>
+  </div>
+  <div id="ti-list" hidden>
+    <header><button class="ti-back">もどる</button><h2 tabindex="-1">これまでの星</h2></header>
+    <ol id="ti-log"></ol>
+  </div>
+</section>
 <dialog id="zukan" aria-labelledby="z-title">
   <header><h2 id="z-title">生き物図鑑</h2><span id="z-total"></span><button id="z-x" class="x" aria-label="閉じる">×</button></header>
   <p id="z-error" role="alert" hidden>この記録は保存できていません。ブラウザの空き容量や設定を確かめてください。</p>
@@ -125,6 +150,7 @@
       </dl>
     </div>
     <h3>保存について</h3>
+    <p>「タイトルにもどる」を押すと、今の星を保存してタイトルにもどる。タイトルを開いている間は、星の時間は進まない。</p>
     <p>星と図鑑は、このブラウザの中に自動で保存される。サイトデータを消すと、どちらも消えてしまう。</p>
   </div>
 </dialog>

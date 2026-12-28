@@ -152,14 +152,15 @@
     ['うす暗い星', '光が弱く、酸素も薄い。進化はゆっくり進む。', { light: .6, temp: 12 }]
   ];
 
-  function create() {
+  /* type は星の種類の名前。なければおまかせで決める */
+  function create(type) {
     const s = {
       v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], chron: [], flags: {},
       env: { temp: 18, light: 1, sea: 0, rain: 1, volc: .5, ray: 1 }, drift: true, luck: {}, lord: ['', ''], ext: {}, path: [], ph: [rnd(6.3), rnd(6.3), rnd(6.3), rnd(6.3)],
       eff: null, shocks: [], o2: 0, iron: 1, maxCx: .02, born: 1, dead: 0, massCool: 0, counts: [], fx: [],
       civ: null, ruins: [], heat: 0, civEnd: 0, left: []
     };
-    const T = TYPES[Math.floor(Math.random() * TYPES.length)]; s.type = T[0]; Object.assign(s.env, T[2]);
+    const T = TYPES.find(t => t[0] === type) || TYPES[Math.floor(Math.random() * TYPES.length)]; s.type = T[0]; Object.assign(s.env, T[2]);
     for (const c in CLS) s.luck[c] = +Math.exp(gauss() * .13).toFixed(3);
     s.env.temp += Math.round(rnd(-2, 2)); computeEnv(s);
     note(s, 'mile', T[0], T[1], 0, true, 'star'); seedLife(s);

@@ -2,13 +2,13 @@
   'use strict';
   const $ = id => document.getElementById(id), KEY = 'dot-planet-v3', { clamp } = Sim;
   const cv = $('world'), tree = $('tree'), view = World.view;
-  let S = load() || Sim.create(), speed = 1, lastSpeed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
+  let S = load() || Sim.create(), speed = 1, lastSpeed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, atTitle = true;
 
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); Sim.splitLog(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
   /* 保存できなくても遊べるが、気づかずに閉じると歩みが消えるので、画面で知らせる。savedAt は最後に保存できた時点(まだ一度もなければ null) */
   let savedAt = S.step ? S.myr : null, failed = false;
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); failed = false; savedAt = S.myr; } catch (e) { failed = true; }
+    if (!atTitle || failed) try { localStorage.setItem(KEY, JSON.stringify(S)); failed = false; savedAt = S.myr; } catch (e) { failed = true; } // タイトルを開いたままのタブが、別のタブで進めた星を古い内容で上書きしないように
     if (zDirty) saveZukan(); if (sDirty) saveStars(); warn();
   }
   function warn() {
@@ -37,15 +37,13 @@
   $('b-auto').addEventListener('click', () => setAuto(!view.auto));
   function bare(v) { document.body.classList.toggle('bare', v); $('b-show').hidden = !v; }
   $('b-hide').addEventListener('click', () => bare(true)); $('b-show').addEventListener('click', () => bare(false));
-  $('reset').addEventListener('click', e => {
-    if (!armed) { armed = setTimeout(() => { armed = 0; e.target.textContent = '新しい星ではじめる'; }, 3500); e.target.textContent = 'もう一度押すと次の星へ'; return; }
-    clearTimeout(armed); armed = 0; e.target.textContent = '新しい星ではじめる'; remember(); S = Sim.create(); savedAt = null; toastQ = []; toastT = 0; start(); save();
-  });
-  const openHelp = () => { logo(); $('help').showModal(); }; $('b-help').addEventListener('click', openHelp); $('h-x').addEventListener('click', () => $('help').close());
+  $('reset').addEventListener('click', () => openTitle('ti-pick')); $('b-title').addEventListener('click', () => openTitle('ti-main'));
+  const openHelp = () => { logo($('h-logo'), 0); $('help').showModal(); }; $('b-help').addEventListener('click', openHelp); $('h-x').addEventListener('click', () => $('help').close());
   $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); }); // 外側の暗い所を押しても閉じる
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]') || e.target.tagName === 'DIALOG') return; // 図鑑や遊び方を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (atTitle) { if (e.key === 'Escape') tiShow('ti-main'); else if (e.key === '?') openHelp(); return; }
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
     else if ((e.key === 'm' || e.key === 'M') && snd && !e.repeat) turn();
     else if (e.key === '?') openHelp();
@@ -180,23 +178,24 @@
     if (!r) { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = s.w; c.height = s.h; q.drawImage(s.frames[0], 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#4a5688'; q.fillRect(0, 0, s.w, s.h); p.frames = [c]; }
     zpics.set(key, p); return p;
   }
-  /* 遊び方の題字。1文字を5×7の点で持ち、2倍にして描く。下には、細胞から宇宙へ行く人までを並べる */
+  /* タイトルと遊び方の題字。1文字を5×7の点で持ち、2倍にして描く。下には、細胞から宇宙へ行く人までを並べる */
   const GLYPH = { P: '1e11111e101010', I: '0e04040404040e', X: '11110a040a1111', E: '1f10101e10101f', L: '1010101010101f', S: '0f10100e01011e', T: '1f040404040404', A: '0e11111f111111' };
-  function logo() {
-    const c = $('h-logo'), q = c.getContext('2d'); if (c.dataset.done) return; c.dataset.done = 1;
+  let parade = null;
+  function logo(c, f) { // f は行進の何コマ目か
+    const q = c.getContext('2d');
     const dot = (col, x, y, w = 1, h = 1) => { q.fillStyle = col; q.fillRect(x, y, w, h); }, sky = ['#0b0e1a', '#121736', '#1f2452', '#3a2f63', '#6b3f6b'];
     for (let y = 0; y < 56; y++) dot(sky[Math.min(4, Math.floor((y + (y % 2 ? 1.5 : 0)) / 11.5))], 0, y, 176, 1);
     for (let i = 0; i < 46; i++) dot(i % 5 ? '#8f9ac4' : '#fff6d0', (i * 61 + 7) % 176, (i * 29 + 3) % 40);
     dot('#2b2140', 0, 56, 176, 8); dot('#5f9a72', 0, 56, 176, 2); for (let x = 2; x < 176; x += 7) dot('#8cc65a', x, 55);
     const word = (col, dx, dy) => { let x = 18; for (const ch of 'PIXEL STELLA') { const g = GLYPH[ch]; if (g) for (let r = 0; r < 7; r++) { const v = parseInt(g.slice(r * 2, r * 2 + 2), 16); for (let b = 0; b < 5; b++) if (v >> (4 - b) & 1) dot(col || ['#fff6d0', '#ffe08a', '#ffd36b', '#ffb84a', '#ff9a4a', '#f2705a', '#d94f7a'][r], x + b * 2 + dx, 7 + r * 2 + dy, 2, 2); } x += g ? 12 : 8; } };
     for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [2, 2]]) word('#1d1730', a, b); word('', 0, 0);
-    const parade = [['prot/hunter', { size: .1 }, 0, 6], ['fish/bony', { size: .12 }, 0, 6], ['amph/newt', { size: .15 }, 0, 0], ['dino/theropod', { size: .3 }, 0, 0], ['mind:mamm', { size: .22 }, 1, 0], ['mind:mamm', { size: .22 }, 5, 0]].map(([id, look, lv, up]) => [Sprites.render(Object.assign(Zukan.sample(id), look), lv), up]);
-    const gap = (168 - parade.reduce((n, [s]) => n + s.w, 0)) / parade.length; let x = 4 + gap / 2; for (const [s, up] of parade) { q.drawImage(s.frames[0], Math.round(x), 58 - s.h - up); x += s.w + gap; }
+    parade = parade || [['prot/hunter', { size: .1 }, 0, 6], ['fish/bony', { size: .12 }, 0, 6], ['amph/newt', { size: .15 }, 0, 0], ['dino/theropod', { size: .3 }, 0, 0], ['mind:mamm', { size: .22 }, 1, 0], ['mind:mamm', { size: .22 }, 5, 0]].map(([id, look, lv, up]) => [Sprites.render(Object.assign(Zukan.sample(id), look), lv), up]);
+    const gap = (168 - parade.reduce((n, [s]) => n + s.w, 0)) / parade.length; let x = 4 + gap / 2; for (const [s, up] of parade) { q.drawImage(s.frames[f % s.frames.length], Math.round(x), 58 - s.h - up); x += s.w + gap; }
   }
   /* 星の絵 [海, 陸, 高い所, 陸の多さ]。模様は番号から決め、いつも同じ形にする */
   const PLANET = { calm: ['#3a7fb8', '#5f9f42', '#eef3f5', .5], water: ['#23699f', '#6fae5a', '#8fd0e0', .08], sand: ['#c58a52', '#efc678', '#f7e2ae', .55], ice: ['#7fa8c9', '#eef3f5', '#ffffff', .62], jungle: ['#1f6a5c', '#2f8a3a', '#7cc04a', .72], volcano: ['#3a2a30', '#5d4540', '#ff7a2e', .6], bright: ['#5db7d8', '#e8d95a', '#fff6c8', .5], dim: ['#23294f', '#4b4a72', '#7a78a8', .5] };
-  function starPaint(c, id) {
-    const q = c.getContext('2d'), met = !!stars[id], P = PLANET[id], n = Zukan.STARS.findIndex(s => s.id === id) + 1; q.fillStyle = '#0b0e1a'; q.fillRect(0, 0, 88, 66);
+  function starPaint(c, id, met = !!stars[id]) {
+    const q = c.getContext('2d'), P = PLANET[id], n = Zukan.STARS.findIndex(s => s.id === id) + 1; q.fillStyle = '#0b0e1a'; q.fillRect(0, 0, 88, 66);
     const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); }, soft = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (hash(a, b) * (1 - s) + hash(a + 1, b) * s) * (1 - t) + (hash(a, b + 1) * (1 - s) + hash(a + 1, b + 1) * s) * t; };
     if (met) for (let i = 0; i < 16; i++) { q.fillStyle = i % 4 ? '#6d7599' : '#ece7d3'; q.fillRect(Math.floor(hash(i, 50) * 44) * 2, Math.floor(hash(i, 60) * 33) * 2, 1, 1); }
     for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) {
@@ -234,7 +233,7 @@
   function zStarShow(id) {
     const i = starInfo(id); zSel = 'star:' + id; for (const b of $('z-list').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === zSel);
     $('z-name').textContent = i.met ? i.n : '？？？'; $('z-name').style.color = i.met ? 'var(--sun)' : ''; $('z-sp').textContent = i.met ? '出会った生き物 ' + i.count + ' / ' + Zukan.total(book) : 'まだ訪れていない';
-    $('z-when').textContent = i.met ? i.text : '「新しい星ではじめる」と、めぐり会えるかもしれない。'; $('z-life').textContent = i.met && Zukan.starOf(S.type) === id ? 'いま眺めている星。' : ''; starPaint($('z-pic'), id);
+    $('z-when').textContent = i.met ? i.text : '「新しい星」で選ぶか、おまかせではじめると訪れられる。'; $('z-life').textContent = i.met && S.step && Zukan.starOf(S.type) === id ? 'いま眺めている星。' : ''; starPaint($('z-pic'), id);
   }
   /* c が空なら分類の一覧、分類なら、そのなかまの一覧 */
   function zList(c) {
@@ -373,14 +372,57 @@
   }
   function readPast() { try { return JSON.parse(localStorage.getItem(PAST)) || []; } catch (e) { return []; } }
   function remember() { if (!S.flags.multi) return; const l = readPast(); l.unshift({ t: S.type || '名もない星', m: S.myr, r: route(S).slice(-8), e: Sim.era(S), i: S.species.some(x => Sim.isMind(x.g)) || (S.left || []).length > 0, l: S.left || [] }); try { localStorage.setItem(PAST, JSON.stringify(l.slice(0, 30))); } catch (e) { /* 残せなくても遊べる */ } }
-  function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(o => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」' + (o.l && o.l.length ? '。' + o.l.map(c => Sim.MIND[c]).filter(Boolean).join('と') + 'が、星の海へ旅立った' : '')); return li; }) : [Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' })])); }
+  function pastItem(o) { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」' + (o.l && o.l.length ? '。' + o.l.map(c => Sim.MIND[c]).filter(Boolean).join('と') + 'が、星の海へ旅立った' : '')); return li; }
+  const noPast = () => Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' });
+  function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(pastItem) : [noPast()])); }
 
-  function start() { mix.clear(); if (snd) snd.hush(); World.cues.length = 0; drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; whole = false; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
+  /* ---------- タイトル画面 ---------- */
+  let tiPick = '';
+  const starPic = id => { const c = document.createElement('canvas'); c.width = 88; c.height = 66; c.setAttribute('aria-hidden', 'true'); if (id) starPaint(c, id, true); else luckyPaint(c); return c; };
+  /* おまかせの絵。8種類の星の色を1つに集め、真ん中に「？」を置く */
+  function luckyPaint(c) {
+    const q = c.getContext('2d'), P = Object.values(PLANET); q.fillStyle = '#0b0e1a'; q.fillRect(0, 0, 88, 66);
+    for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) if (x * x + y * y <= 150) { q.fillStyle = P[Math.floor((Math.atan2(y, x) / Math.PI + 1) * 4) % 8][1]; q.fillRect(44 + x * 2, 32 + y * 2, 2, 2); }
+    for (const [col, d] of [['#1d1730', 2], ['#fff6d0', 0]]) ['01110', '10001', '00001', '00110', '00100', '00000', '00100'].forEach((r, j) => [...r].forEach((v, i) => { if (+v) { q.fillStyle = col; q.fillRect(35 + i * 4 + d, 19 + j * 4 + d, 4, 4); } }));
+  }
+  function tiShow(id) {
+    for (const v of ['ti-main', 'ti-pick', 'ti-list']) $(v).hidden = v !== id; $('title').scrollTop = 0;
+    if (id === 'ti-main') {
+      const civ = Sim.civInfo(S), n = readPast().length; $('ti-go').hidden = !S.step; $('ti-now').textContent = (S.type || '名もない星') + ' ' + Sim.fmt(S.myr) + '。' + Sim.era(S) + (civ ? '、文明の段階は' + civ.stage : '');
+      $('ti-count').textContent = n ? n + 'この星の歩み' : 'まだない'; tiBook(); $(S.step ? 'ti-go' : 'ti-new').focus();
+    } else {
+      if (id === 'ti-pick') {
+        const tile = (key, name) => { const b = document.createElement('button'), t = document.createElement('span'); t.textContent = name; b.dataset.star = key; b.append(starPic(key), t); if (key && !stars[key]) { const n = document.createElement('em'); n.textContent = 'はじめて'; b.append(n); } return b; };
+        $('ti-stars').replaceChildren(tile('', 'おまかせ'), ...Zukan.STARS.map(s => tile(s.id, s.n))); tiChoose('');
+        $('ti-warn').hidden = !S.step; $('ti-warn').textContent = '今の' + (S.type || '星') + '（' + Sim.fmt(S.myr) + '）はここで終わり、続きは見られなくなる。' + (S.flags.multi ? '歩みは「これまでの星」に残る。' : 'まだ若い星なので、「これまでの星」には残らない。');
+      } else $('ti-log').replaceChildren(...(readPast().map(o => { const li = pastItem(o), d = document.createElement('div'), id = Zukan.starOf(o.t); d.append(...li.childNodes); if (id) li.append(starPic(id)); li.append(d); return li; })));
+      if (id === 'ti-list' && !$('ti-log').children.length) $('ti-log').append(noPast());
+      $(id).querySelector('h2').focus();
+    }
+  }
+  function tiBook() { $('ti-book').textContent = $('z-count').textContent; }
+  function tiChoose(id) {
+    tiPick = id; for (const b of $('ti-stars').children) b.setAttribute('aria-pressed', b.dataset.star === id);
+    $('ti-name').textContent = id ? starInfo(id).n : 'おまかせ'; $('ti-text').textContent = id ? starInfo(id).text : 'どの種類の星になるかは、はじめてからのお楽しみ。'; $('ti-start').textContent = id ? 'この星ではじめる' : 'おまかせではじめる';
+  }
+  function openTitle(id) { save(); atTitle = true; if (snd) snd.hush(); $('title').hidden = false; $('app').inert = true; tiShow(id); }
+  function leaveTitle() { atTitle = false; acc = 0; $('title').hidden = true; $('app').inert = false; cv.focus(); }
+  function begin() {
+    if (S.step) remember(); S = Sim.create(tiPick ? starInfo(tiPick).n : ''); savedAt = null; toastQ = []; toastT = 0; start(); leaveTitle(); meet(true); save();
+  }
+  $('ti-go').addEventListener('click', leaveTitle); $('ti-new').addEventListener('click', () => tiShow('ti-pick')); $('ti-past').addEventListener('click', () => tiShow('ti-list'));
+  $('ti-zukan').addEventListener('click', openZukan); zk.addEventListener('close', tiBook); $('ti-help').addEventListener('click', openHelp);
+  $('ti-stars').addEventListener('click', e => { const b = e.target.closest('button'); if (b) tiChoose(b.dataset.star); }); $('ti-start').addEventListener('click', begin);
+  for (const b of document.querySelectorAll('.ti-back')) b.addEventListener('click', () => tiShow('ti-main'));
+
+  function start() { mix.clear(); if (snd) snd.hush(); World.cues.length = 0; drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; whole = false; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); if (S.step) meet(true); } // まだ始めていない星は、図鑑の「訪れた星」に数えない
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; if (!view.follow && !view.auto) view.z = World.homeZ(cv); } }
   new ResizeObserver(() => { size(); drawTree(); }).observe($('scene'));
   new ResizeObserver(() => { const h = $('hud'); if (h.offsetHeight) $('scene').style.setProperty('--hud', h.offsetTop + h.offsetHeight + 'px'); }).observe($('hud')); // 文明の行が出ると高さが変わるので、小さなカードの位置を合わせる
+  const calm = matchMedia('(prefers-reduced-motion:reduce)');
   function loop(t) {
     const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
+    if (atTitle) { if (zk.open) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else if (!$('ti-main').hidden && (uiT -= dt) < 0) { uiT = .22; logo($('ti-logo'), calm.matches ? 0 : Math.floor(t / 220)); } requestAnimationFrame(loop); return; }
     const reading = zk.open || $('help').open; acc = Math.min(acc + dt * (reading ? 0 : speed) * (S.flags.multi ? 4.5 : 11) * (paused() ? .2 : 1), 24); const end = performance.now() + 12; while (acc >= 1 && !reading) { Sim.step(S); meet(); acc--; if (performance.now() > end) { acc = 0; break; } }
     if (S.fx.length) drain(); World.frame(dt); World.present(cv, dt); World.cues.splice(0).forEach(hear); if (loud !== 'off' && snd.ready) snd.run(mix.tick(t / 1000, speed)); if (zk.open) zPaint($('z-pic'), zSel, Math.floor(t / 220)); else if (!reading) toast(dt); drawMap();
     if ((uiT -= dt) < 0) { uiT = .3; panel(); drawTree(); if (view.sel) card(); } if (view.sel) portrait();
@@ -390,5 +432,5 @@
   addEventListener('beforeunload', e => { save(); if (failed) e.preventDefault(); }); // 保存できないまま閉じようとしたら、ブラウザに確かめてもらう
   addEventListener('pagehide', save);
   window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) { Sim.step(S); meet(); } drain(); }, select };
-  loadZukan(); loadStars(); zCount(); showLog('chron'); size(); start(); setSpeed(1); requestAnimationFrame(loop);
+  loadZukan(); loadStars(); zCount(); showLog('chron'); size(); start(); setSpeed(1); logo($('ti-logo'), 0); openTitle('ti-main'); requestAnimationFrame(loop);
 })();
