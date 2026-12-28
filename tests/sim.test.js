@@ -64,3 +64,28 @@ test('空を飛ぶなかまがすでにいる・水中・知性を持つ種で�
   assert.equal(winged(beast('mamm', { hab: 1 }), 0, 0), false);
   assert.equal(winged(beast('mamm', { cx: .95, sense: .9, fly: 0 }), 0, 0), false);
 });
+
+test('大きなできごとは年表に、誕生と絶滅は別の記録に残る', () => {
+  const s = run(3000);
+  assert.ok(s.chron.length > 5);
+  assert.ok(s.chron.every(e => e.big));
+  assert.ok(s.log.length > 5);
+  assert.ok(s.log.every(e => !e.big));
+  assert.ok(s.chron.some(e => e.title === '生命の誕生'), '最初のできごとが押し流されない');
+});
+
+test('年表は、天変地異を何度起こしても際限なく増えない', () => {
+  const s = Sim.create();
+  for (let i = 0; i < 1000; i++) Sim.disaster(s, 'ice');
+  assert.equal(s.chron.length, 400);
+});
+
+test('年表がない前の保存データは、残っている記録から年表を作る', () => {
+  const s = Sim.create(), big = { title: '大', big: true }, small = { title: '小', big: false };
+  delete s.chron; s.log = [big, small, big];
+  Sim.splitLog(s);
+  assert.deepEqual(s.chron, [big, big]);
+  assert.deepEqual(s.log, [small]);
+  Sim.splitLog(s);
+  assert.deepEqual(s.chron, [big, big], '2回目は何も変えない');
+});

@@ -143,7 +143,7 @@
 
   function create() {
     const s = {
-      v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], flags: {},
+      v: 4, cls: {}, era: '', step: 0, myr: 0, nextId: 1, species: [], tree: [], log: [], chron: [], flags: {},
       env: { temp: 18, light: 1, sea: 0, rain: 1, volc: .5, ray: 1 }, drift: true, luck: {}, lord: ['', ''], ext: {}, path: [], ph: [rnd(6.3), rnd(6.3), rnd(6.3), rnd(6.3)],
       eff: null, shocks: [], o2: 0, iron: 1, maxCx: .02, born: 1, dead: 0, massCool: 0, counts: [], fx: []
     };
@@ -180,8 +180,8 @@
   }
   function note(s, type, title, text, id, big) {
     const e = { step: s.step, myr: s.myr, type, title, text, id: id || 0, big: !!big };
-    s.log.push(e);
-    if (s.log.length > 160) s.log.shift();
+    // 誕生と絶滅は数が多く、同じ記録に入れると大きなできごとを押し流してしまう
+    const l = big ? s.chron : s.log; l.push(e); if (l.length > (big ? 400 : 160)) l.shift();
     s.fx.push({ t: 'note', e });
   }
 
@@ -616,13 +616,15 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     for (const t of s.tree) { up(t.g); t.at = to[t.at] === undefined ? 6 : to[t.at]; }
     s.v = 4; return s;
   }
+  /* 年表がない前の保存データから、残っている大きなできごとを移す */
+  function splitLog(s) { if (!s.chron) { s.chron = s.log.filter(e => e.big); s.log = s.log.filter(e => !e.big); } }
   function era(s) {
     const f = s.flags;
     if (f.mind) { const x = s.species.filter(x => isMind(x.g)).sort((a, b) => b.N - a.N)[0]; if (x) return { mamm: '人の時代', dino: '恐竜人の文明', rept: 'トカゲ人の文明', amph: 'カエル人の文明', bird: '話す鳥の文明', insc: '昆虫人の文明', arac: 'クモ人の文明', arth: 'カニ人の文明', moll: 'タコの文明' }[x.g.c]; }
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

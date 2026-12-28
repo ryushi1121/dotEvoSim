@@ -66,7 +66,9 @@
       <button data-d="meteor">隕石</button><button data-d="erupt">大噴火</button><button data-d="ice">氷期</button><button data-d="flare">宇宙線</button><button data-d="plague">疫病</button>
     </div>
     <h2>できごと</h2>
-    <ol id="log"></ol>
+    <div id="logtabs" class="seg" role="group" aria-label="できごとの種類"><button data-log="chron">年表</button><button data-log="log">誕生と絶滅</button></div>
+    <ol id="chron" class="log" aria-label="年表"></ol>
+    <ol id="log" class="log" aria-label="誕生と絶滅"></ol>
     <button id="reset">新しい星ではじめる</button>
     <h2>これまでの星</h2>
     <ol id="past"></ol>

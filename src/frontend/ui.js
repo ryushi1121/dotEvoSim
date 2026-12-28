@@ -4,7 +4,7 @@
   const cv = $('world'), tree = $('tree'), view = World.view;
   let S = load() || Sim.create(), speed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
 
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); Sim.splitLog(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
 
   /* ---------- 環境スライダー ---------- */
@@ -231,13 +231,15 @@
 
   /* ---------- 記録とお知らせ ---------- */
   function logItem(e) {
-    const li = document.createElement('li'); li.className = e.type + (e.big ? ' big' : ''); const b = document.createElement('b'); b.textContent = e.title; li.append(b, e.text); if (e.id) li.dataset.id = e.id; return li;
+    const li = document.createElement('li'); li.className = e.type + (e.big ? ' big' : ''); const b = document.createElement('b'); b.textContent = e.title; if (e.big) { const t = document.createElement('small'); t.textContent = Sim.fmt(e.myr); li.append(t); } li.append(b, e.text); if (e.id) li.dataset.id = e.id; return li;
   }
   function drain() {
-    for (const f of S.fx) { if (f.t === 'note') { const l = $('log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > 90) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
+    for (const f of S.fx) { if (f.t === 'note') { const l = $(f.e.big ? 'chron' : 'log'), keep = l.scrollTop > 30, h0 = l.scrollHeight; l.prepend(logItem(f.e)); if (keep) l.scrollTop += l.scrollHeight - h0; while (l.children.length > (f.e.big ? 400 : 90)) l.lastChild.remove(); if (f.e.big) { if (f.e.type === 'dis') { toastQ = [f.e]; toastT = 0; } else { if (toastQ.length > 2) toastQ.shift(); toastQ.push(f.e); } } if (view.auto && f.e.id && f.e.type !== 'dead') { view.want = f.e.id; if (f.e.big) view.autoT = 0; } } else World.fx(f); }
     S.fx.length = 0;
   }
-  $('log').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) select(+li.dataset.id); });
+  for (const l of ['chron', 'log']) $(l).addEventListener('click', e => { const li = e.target.closest('li[data-id]'), id = li && +li.dataset.id; if (id && (alive(id) || rec(id))) select(id); }); // 古い種は系統樹からも消えていることがある
+  function showLog(k) { for (const b of $('logtabs').children) { const on = b.dataset.log === k; b.setAttribute('aria-pressed', on); $(b.dataset.log).hidden = !on; } }
+  $('logtabs').addEventListener('click', e => { if (e.target.dataset.log) showLog(e.target.dataset.log); });
   function toast(dt) {
     const t = $('toast'); if ((toastT -= dt) > 0) return; if (!toastQ.length) { t.hidden = true; return; }
     const e = toastQ.shift(); t.hidden = true; t.className = e.type; t.children[0].textContent = e.title; t.children[1].textContent = e.text; void t.offsetWidth; t.hidden = false; toastT = 5;
@@ -264,7 +266,7 @@
   function remember() { if (!S.flags.multi) return; const l = readPast(); l.unshift({ t: S.type || '名もない星', m: S.myr, r: route(S).slice(-8), e: Sim.era(S), i: S.species.some(x => Sim.isMind(x.g)) }); try { localStorage.setItem(PAST, JSON.stringify(l.slice(0, 30))); } catch (e) { /* 残せなくても遊べる */ } }
   function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(o => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」'); return li; }) : [Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' })])); }
 
-  function start() { drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
+  function start() { drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; if (!view.follow && !view.auto) view.z = World.homeZ(cv); } }
   new ResizeObserver(() => { size(); drawTree(); }).observe($('scene'));
   function loop(t) {
@@ -276,5 +278,5 @@
   }
   addEventListener('pagehide', save);
   window.Game = { get state() { return S; }, run(n) { for (let i = 0; i < n; i++) { Sim.step(S); meet(); } drain(); }, select };
-  loadZukan(); zCount(); size(); start(); setSpeed(1); requestAnimationFrame(loop);
+  loadZukan(); zCount(); showLog('chron'); size(); start(); setSpeed(1); requestAnimationFrame(loop);
 })();
