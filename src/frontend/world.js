@@ -138,15 +138,15 @@
     for (let h = 0; h < Sim.NH; h++) {
       const L = zones[h].length, here = [...want].filter(v => v[1][1] === h && v[1][0].g.cx >= .22).sort((a, b) => b[1][0].pop[h] - a[1][0].pop[h]);
       for (const [test, room] of [[g => g.kind === PHOTO, h === 7 ? .32 : h >= 8 ? .5 : h === 6 ? .5 : h === 5 ? 1.5 : .8], [g => g.fly > .4, .16], [g => g.kind === HETERO && g.fly <= .4, h < 3 ? .8 : .42]]) {
-        const list = here.filter(v => test(v[1][0].g)); let sum = 0, used = 0; for (const [, v] of list) sum += v[2] * Sprites.get(v[0]).w;
-        const f = Math.min(h < 3 ? 1.3 : 4, L * room / (sum || 1)); for (const [key, v] of list) { const w = Sprites.get(v[0]).w; if (used + w > L * room && used > 0) { want.delete(key); continue; } v[2] = Math.max(1, v[2] * f); used += v[2] * w; }
+        const list = here.filter(v => test(v[1][0].g)); let sum = 0, used = 0; for (const [, v] of list) sum += v[2] * picOf(v[0]).w;
+        const f = Math.min(h < 3 ? 1.3 : 4, L * room / (sum || 1)); for (const [key, v] of list) { const w = picOf(v[0]).w; if (used + w > L * room && used > 0) { want.delete(key); continue; } v[2] = Math.max(1, v[2] * f); used += v[2] * w; }
       }
     }
     tot = 0; for (const v of want.values()) tot += v[2];
     const k = Math.min(1, 620 / tot), have = new Map(), ids = new Map(S.species.map(x => [x.id, x]));
     for (const a of actors) { const key = a.sp.id + ':' + a.h; if (ids.has(a.sp.id)) a.sp = ids.get(a.sp.id); if (!a.out) have.set(key, (have.get(key) || 0) + 1); }
-    for (const [key, [x, h, n0]] of want) { const n = Math.max(1, Math.round(n0 * k)), c = have.get(key) || 0; for (let i = c; i < Math.min(n, c + 3); i++) { const a = { sp: x, h, x: 0, y: 0, dir: Math.random() < .5 ? 1 : -1, t: Math.random() * 9, wait: 0, a: 0, off: Math.random(), spr: Sprites.get(x) }; if (place(a)) actors.push(a); } if (c > n) { let d = c - n; for (const a of actors) if (d && !a.out && a.sp.id === x.id && a.h === h) { a.out = true; d--; } } }
-    for (const a of actors) { if (!want.has(a.sp.id + ':' + a.h)) a.out = true; else { a.spr = Sprites.get(a.sp); if (!okX(a, a.x)) a.out = true; } }
+    for (const [key, [x, h, n0]] of want) { const n = Math.max(1, Math.round(n0 * k)), c = have.get(key) || 0; for (let i = c; i < Math.min(n, c + 3); i++) { const a = { sp: x, h, x: 0, y: 0, dir: Math.random() < .5 ? 1 : -1, t: Math.random() * 9, wait: 0, a: 0, off: Math.random(), spr: picOf(x) }; if (place(a)) actors.push(a); } if (c > n) { let d = c - n; for (const a of actors) if (d && !a.out && a.sp.id === x.id && a.h === h) { a.out = true; d--; } } }
+    for (const a of actors) { if (!want.has(a.sp.id + ':' + a.h)) a.out = true; else { a.spr = picOf(a.sp); if (!okX(a, a.x)) a.out = true; } }
     Sprites.prune(new Set([...ids.keys(), ...actors.map(a => a.sp.id)]));
   }
   function burst(x, y, c, n) { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 34, vy: -Math.random() * 28, g: 60, l: .4 + Math.random() * .4, c }); }
@@ -261,6 +261,7 @@
     }
   }
   const seen = a => a.x > view.x - view.hw - 60 && a.x < view.x + view.hw + 60;
+  const picOf = sp => Sprites.get(sp, Sim.civLv(S, sp.g));
   function box(a) {
     const g = a.sp.g, s = a.spr, x = Math.round(a.x - s.w / 2); let y; const t = groundY(a.x), sea = Math.round(sm.sea);
     if (a.dead && !swims(g)) y = Math.min(t - s.h + 1 + s.top, Math.round(a.y - s.h / 2) + s.top);
@@ -467,13 +468,21 @@
     for (const a of actors) {
       if (!seen(a)) continue; const g = a.sp.g, [x, y, w, h] = box(a);
       if (a.h === 0 && g.kind !== PHOTO && a.a > .6 && (g.seed % 3 || g.cx < .2)) { if (Math.sin(clock * 2 + a.t) > -.3) { rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * (a.dir > 0 ? .7 : .3), y + h * .45, 1, 1); if (w > 14) rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * .45, y + h * .5, 1, 1); } }
-      if (Sim.isMind(g) && a.h >= 3 && nt > .3) { const fxx = x + (a.dir > 0 ? w * .72 : w * .28), fy = y + h * .4, q = Math.floor(clock * 8 + a.off * 9) % 3; bx.globalAlpha = .16; disc(fxx, fy, 11 + q, '#ffb347'); bx.globalAlpha = 1; rect('#ff7a2e', fxx - 1, fy - 1, 3, 3); rect('#ffe08a', fxx, fy - 1 - (q > 0), 1, 3); }
+      if (Sim.isMind(g) && a.h >= 3 && nt > .3) handLight(a, x, y, w, h);
     }
     drawLaunch(dt);
     if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { cues.push('impact'); flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
     if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; flash -= dt * .9; }
     if (S.shocks.some(q => q.type === 'flare')) { const c = ['#5ef2b8', '#8f7bff', '#f27bd0']; for (let x = v0; x < v1; x += 3) { const y = 22 + Math.sin(x * .02 + clock * .5) * 10 + Math.sin(x * .05 - clock) * 5; bx.globalAlpha = .28; rect(c[Math.floor(x / 90) % 3 | 0], x, y, 2, 16 + 8 * Math.sin(x * .09 + clock)); } bx.globalAlpha = 1; }
     shake = Math.max(0, shake - dt);
+  }
+  /* 夜に手に持つ明かり。文明の段階が進むと、たいまつ → ランプ → ランタン → 白いライトに変わる */
+  function handLight(a, x, y, w, h) {
+    const lv = Sim.civLv(S, a.sp.g), p = a.spr.hand || [w * .72, h * .4], lx = Math.round(a.dir > 0 ? x + p[0] : x + w - 1 - p[0]), ly = Math.round(y + p[1]), q = Math.floor(clock * 8 + a.off * 9) % 3, glow = (gx, gy, r, c) => { bx.globalAlpha = .16; disc(gx, gy, r, c); bx.globalAlpha = 1; };
+    if (lv < 2) { const fx = lx + a.dir * 3, fy = ly - 5; glow(fx, fy, 11 + q, '#ffb347'); rect('#5a3a28', fx, fy + 1, 1, 6); rect('#ff7a2e', fx - 1, fy - 1, 3, 3); rect('#ffe08a', fx, fy - 1 - (q > 0), 1, 3); }
+    else if (lv === 2) { glow(lx, ly + 1, 9 + (q > 0), '#ffb347'); rect('#a5643c', lx - 1, ly + 2, 4, 2); rect('#ff9a3e', lx, ly, 2, 2); rect('#ffe08a', lx, ly - (q > 1), 1, 2); }
+    else if (lv < 5) { const c = lv > 3 ? '#fff0b8' : '#ffd87a'; glow(lx, ly + 4, lv > 3 ? 16 : 13, c); rect('#3a3044', lx - 1, ly + 1, 3, 1); rect(c, lx - 1, ly + 2, 3, 3); rect('#3a3044', lx - 1, ly + 5, 3, 1); }
+    else { glow(lx + a.dir * 9, ly + 1, 9, '#dff4ff'); glow(lx + a.dir * 3, ly, 5, '#dff4ff'); rect('#ffffff', lx + a.dir, ly - 1, 2, 2); }
   }
   function disc(x, y, r, c) { bx.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let i = -Math.floor(r); i <= r; i++) { const w = Math.floor(Math.sqrt(r * r - i * i)); bx.fillRect(x - w, y + i, w * 2 + 1, 1); } }
 
