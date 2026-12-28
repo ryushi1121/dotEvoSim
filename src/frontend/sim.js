@@ -651,12 +651,14 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     ['工業の時代', 'の煙突から煙がのぼる。星が少しずつ暑くなっていく。', 'の塔から泡がのぼる。星が少しずつ暑くなっていく。'],
     ['宇宙への挑戦', 'が発射台を建て、空のむこうを見上げている。', 'が海の上に発射台を浮かべ、空のむこうを見上げている。']];
 
+  /* 人が住んでいる建物の数。sites の先頭から数え、残りは衰退で空いた跡。発展し直すと、新しく建てる前に跡から建て直す */
+  const homes = v => Math.min(v.sites.length, v.lv * 3);
   /* 建てる場所は、場所の番号から決める。乱数を使うと、読み直したあとの続きが変わってしまう */
   function build(s, v, mine) {
     const lands = []; for (let h = 0; h < NH; h++) { const n = mine.reduce((a, x) => a + x.pop[h], 0); if (n > .3 && h < 3 === v.sea) lands.push([h, n]); }
     if (!lands.length) return;
     lands.sort((a, b) => b[1] - a[1]); const z = zones(s.eff.sea);
-    for (let k = 0; k < 3 && v.sites.length < SITES; k++) {
+    for (let k = 0; k < 3 && v.sites.length < Math.min(SITES, v.lv * 3); k++) {
       const h = lands[k % lands.length][0], xs = z[h];
       for (let i = 0; i < 40 && xs.length; i++) {
         const x = xs[Math.floor((v.at * .137 + v.sites.length * .618 + i * .271) % 1 * xs.length)];
@@ -667,8 +669,9 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
   }
   function endCiv(s, away, mine) {
     const v = s.civ, key = civKey(v), name = CIV[key]; s.civ = null; s.heat = (s.heat || 0) + v.heat;
+    const left = v.sites.map((q, i) => [q[0], q[1], i < homes(v) ? v.lv : Math.floor(i / 3) + 1]); if (left.length) s.ruins = (s.ruins || []).concat(left).slice(-SITES);
     if (!v.lv) return;
-    s.civEnd = s.step; delete s.ext[v.c]; s.ruins = (s.ruins || []).concat(v.sites.map(q => [q[0], q[1], v.lv])).slice(-SITES);
+    s.civEnd = s.step; delete s.ext[v.c];
     (s.marks = s.marks || []).push([s.step, away ? '旅立ち' : '文明の滅び']); if (s.marks.length > 30) s.marks.shift();
     if (!away) { note(s, 'dead', name + 'の滅び', STAGE[v.lv] + 'まで進んだ街から、だれもいなくなった。遺跡だけが残っている。', 0, true, 'ruin'); return; }
     for (const x of mine) { x.pop = none(); x.N = 0; x.left = true; }
@@ -714,7 +717,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, CORE, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, splitLog, civilize, civInfo, homes, STAGE, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, isSquid, isInk, mindKey, nameKey, keepArms, wit, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);
