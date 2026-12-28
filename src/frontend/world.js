@@ -1,10 +1,12 @@
-/* 世界の描画。2800x320 の小さな画面に描いてから、整数倍に拡大して表示する */
+/* 世界の描画。世界と同じ大きさ（と、その上の空）の小さな画面に描いてから、拡大して表示する */
 (function () {
   'use strict';
   const { W, H, PHOTO, CHEMO, HETERO, terrain, clamp, smooth } = Sim;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const buf = document.createElement('canvas'); buf.width = W; buf.height = H; const bx = buf.getContext('2d');
-  const sky = document.createElement('canvas'); sky.width = W; sky.height = H; const sx = sky.getContext('2d'); const skyI = sx.createImageData(W, H);
+  /* 世界の上に足す空の高さ。陸を見るとき、生き物のいない地中の代わりに空を見せるため。シミュレーションの座標は変えず、y が負の場所として描く */
+  const SKY = 96;
+  const buf = document.createElement('canvas'); buf.width = W; buf.height = H + SKY; const bx = buf.getContext('2d'); bx.translate(0, SKY);
+  const sky = document.createElement('canvas'); sky.width = W; sky.height = H + SKY; const sx = sky.getContext('2d'); const skyI = sx.createImageData(W, H + SKY);
   const gnd = document.createElement('canvas'); gnd.width = W; gnd.height = H; const gx = gnd.getContext('2d'); const gndI = gx.createImageData(W, H);
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
   const noise = new Float32Array(W * H); { let a = 77; for (let i = 0; i < noise.length; i++) { a = (a * 1103515245 + 12345) & 0x7fffffff; noise[i] = a / 0x7fffffff; } }
@@ -17,8 +19,8 @@
     rock: [hex('#7a5a48'), hex('#5d4540'), hex('#453640'), hex('#2f2836')], sand: hex('#d9b877'), dryG: hex('#d2c763'), desert: hex('#c58a52'), bare: hex('#94684c'), green: hex('#5f9f42'), green2: hex('#3d7a3c'), snow: hex('#eef3f5'), snow2: hex('#c3d3e2'), bed: hex('#5c6a6c'), stone: hex('#77696a')
   };
 
-  const actors = [], parts = [], clouds = []; for (let i = 0; i < 38; i++) clouds.push({ x: Math.random() * W, y: 8 + Math.random() * 40, w: 22 + Math.random() * 34, v: 1 + Math.random() * 2, s: Math.floor(Math.random() * 99) });
-  const stars = []; for (let i = 0; i < 90; i++) stars.push([Math.floor(Math.random() * 760), Math.floor(Math.random() * 130), Math.random()]);
+  const actors = [], parts = [], clouds = []; for (let i = 0; i < 38; i++) clouds.push({ x: Math.random() * W, y: 48 - Math.random() * (40 + SKY * .7), w: 22 + Math.random() * 34, v: 1 + Math.random() * 2, s: Math.floor(Math.random() * 99) });
+  const stars = []; for (let i = 0; i < 150; i++) stars.push([Math.floor(Math.random() * 760), Math.floor(Math.random() * (130 + SKY)) - SKY, Math.random()]);
   const view = { autoY: true, hw: 350, x: 0, y: 160, z: 2, tz: 2, sel: 0, follow: false, auto: false, autoT: 0, drag: false };
   let S = null, zones = null, zSea = null, day = .3, bgT = 0, syncT = 0, meteor = null, flash = 0, shake = 0, clock = 0, painted = [0, 0], zmap = null;
   const cover = new Float32Array(Sim.NH);
@@ -48,8 +50,8 @@
   function paintBG() {
     let [X0, X1] = V(); X0 = Math.max(0, X0 - 50); X1 = Math.min(W, X1 + 50); painted = [X0, X1]; const E = S.eff;
     const sea = Math.round(sm.sea), cols = skyColors(), sd = skyI.data, gd = gndI.data, o = smooth(sm.o2, 1, 14), lit = clamp(.45 + .5 * sm.light, .4, 1.1) * (1 - .35 * nightness());
-    for (let y = 0; y < H; y++) {
-      const bands = 14, v = clamp(y / Math.max(80, sea), 0, 1) * bands;
+    for (let y = 0; y < H + SKY; y++) {
+      const bands = 14, v = clamp(y / (Math.max(80, sea) + SKY), 0, 1) * bands;
       for (let x = X0; x < X1; x++) {
         const q = Math.min(bands, Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)])), i = (y * W + x) * 4; let c = paintBG.c[q]; if (!c || paintBG.k !== y) { if (paintBG.k !== y) { paintBG.c = []; paintBG.k = y; } c = paintBG.c[q] = ramp(cols, q / bands); }
         sd[i] = c[0]; sd[i + 1] = c[1]; sd[i + 2] = c[2]; sd[i + 3] = 255;
@@ -89,7 +91,7 @@
         gd[i] = c[0]; gd[i + 1] = c[1]; gd[i + 2] = c[2]; gd[i + 3] = 255;
       }
     }
-    sx.putImageData(skyI, 0, 0, X0, 0, X1 - X0, H); gx.putImageData(gndI, 0, 0, X0, 0, X1 - X0, H);
+    sx.putImageData(skyI, 0, 0, X0, 0, X1 - X0, H + SKY); gx.putImageData(gndI, 0, 0, X0, 0, X1 - X0, H);
   }
   paintBG.c = []; paintBG.k = -1;
 
@@ -301,10 +303,10 @@
     moveActors(dt);
     const sea = Math.round(sm.sea), nt = nightness(), erupt = S.shocks.some(q => q.type === 'erupt'), ice = S.shocks.some(q => q.type === 'ice'), [v0, v1] = V(), vw = v1 - v0;
 
-    bx.drawImage(sky, v0, 0, vw, H, v0, 0, vw, H);
+    bx.drawImage(sky, v0, 0, vw, H + SKY, v0, -SKY, vw, H + SKY);
     const dim = clamp(sm.light, 0, 1);
     if (nt > .3 && dim > .5) for (const [x, y, p] of stars) if ((p * 9 + clock * .4) % 1 > .12 && p < nt) rect(p > .8 ? '#ffe9a8' : '#cdd6ff', v0 + x, y, 1, 1);
-    const an = day * Math.PI * 2, orb = (a, r, c1, c2) => { const x = v0 + vw / 2 - Math.cos(a) * (vw / 2 - 30), y = 165 - Math.sin(a) * 140; if (y > sea + 20) return; bx.globalAlpha = .25 + .75 * dim; disc(x, y, r + 3, c2); disc(x, y, r, c1); bx.globalAlpha = 1; };
+    const an = day * Math.PI * 2, orb = (a, r, c1, c2) => { const x = v0 + vw / 2 - Math.cos(a) * (vw / 2 - 30), y = 165 - Math.sin(a) * 165; if (y > sea + 20) return; bx.globalAlpha = .25 + .75 * dim; disc(x, y, r + 3, c2); disc(x, y, r, c1); bx.globalAlpha = 1; };
     orb(an, Math.round(8 + 4 * sm.light), '#fff3b8', '#ffd36b'); orb(an + Math.PI, 7, '#e9ecf5', '#8d97c4');
     for (const c of clouds) { c.x += c.v * dt; if (c.x > W + 50) c.x = -60; if (c.s % 10 > 2 + sm.rain * 5) continue; const col = sm.light < .6 ? '#5a504e' : nt > .5 ? '#3a4170' : sm.rain > 1.3 ? '#a9b4c2' : '#f2f4ea', cx = Math.round(c.x), cy = Math.round(c.y); for (let i = 0; i < 5; i++) { const w = Math.round(c.w * (.35 + ((c.s >> i) & 3) * .12)), hh = 3 + ((c.s + i * 5) % 4); rect(col, cx + i * c.w / 6, cy - hh + 3, w, hh); } }
     bx.drawImage(gnd, v0, 0, vw, H, v0, 0, vw, H);
@@ -322,19 +324,19 @@
     if (parts.length > 500) parts.splice(0, parts.length - 500);
 
     const rn = Math.floor(clamp(sm.rain - .55, 0, 1.6) * 60 * (.5 + .5 * Math.sin(clock * .11)) + (ice ? 60 : 0)), snowy = sm.temp < 3;
-    for (let i = 0; i < rn * 1.6; i++) {
-      const x0 = Math.floor(v0 + (((i * 97.3 + clock * 18 - v0) % vw) + vw) % vw), h = zmap[clamp(x0, 0, W - 1)] || 0, sn = snowy || h === 9 || (h === 8 && sm.temp < 14), y = (i * 53.7 + clock * (sn ? 14 : 130) * (1 + (i % 5) * .1)) % 200, lim = Math.min(sea, groundY(x0));
-      if ((h === 7 && sm.rain < 1.5 && !snowy) || (h === 6 && i % 2)) continue; if (y < lim && y > 12) rect(sn ? '#f4f8fa' : '#a8cfe0', x0, y, 1, sn ? 1 : 3);
+    for (let i = 0; i < rn * 2.3; i++) {
+      const x0 = Math.floor(v0 + (((i * 97.3 + clock * 18 - v0) % vw) + vw) % vw), h = zmap[clamp(x0, 0, W - 1)] || 0, sn = snowy || h === 9 || (h === 8 && sm.temp < 14), y = (i * 53.7 + clock * (sn ? 14 : 130) * (1 + (i % 5) * .1)) % (200 + SKY) - SKY, lim = Math.min(sea, groundY(x0));
+      if ((h === 7 && sm.rain < 1.5 && !snowy) || (h === 6 && i % 2)) continue; if (y < lim) rect(sn ? '#f4f8fa' : '#a8cfe0', x0, y, 1, sn ? 1 : 3);
     }
     if (!snowy) for (let i = 0; i < 42; i++) { const x = Math.floor(Sim.SX * 2015 + (i * 61.7 + clock * (22 + i % 7 * 5)) % (420 * Sim.SX)); if (x > v0 && x < v1 && zmap[x] === 7) rect('#f0cf90', x, groundY(x) - 2 - (i * 7) % 26 + Math.sin(clock * 2 + i) * 2, 2, 1); } // 砂ぼこり
-    if (nt > .05 || sm.light < .7) { bx.globalAlpha = clamp(nt * .3 + (1 - dim) * .35, 0, .6); rect('#0a0d2a', v0, 0, vw, H); bx.globalAlpha = 1; }
+    if (nt > .05 || sm.light < .7) { bx.globalAlpha = clamp(nt * .3 + (1 - dim) * .35, 0, .6); rect('#0a0d2a', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; }
     for (const a of actors) {
       if (!seen(a)) continue; const g = a.sp.g, [x, y, w, h] = box(a);
       if (a.h === 0 && g.kind !== PHOTO && a.a > .6 && (g.seed % 3 || g.cx < .2)) { if (Math.sin(clock * 2 + a.t) > -.3) { rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * (a.dir > 0 ? .7 : .3), y + h * .45, 1, 1); if (w > 14) rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * .45, y + h * .5, 1, 1); } }
       if (Sim.isMind(g) && a.h >= 3 && nt > .3) { const fxx = x + (a.dir > 0 ? w * .72 : w * .28), fy = y + h * .4, q = Math.floor(clock * 8 + a.off * 9) % 3; bx.globalAlpha = .16; disc(fxx, fy, 11 + q, '#ffb347'); bx.globalAlpha = 1; rect('#ff7a2e', fxx - 1, fy - 1, 3, 3); rect('#ffe08a', fxx, fy - 1 - (q > 0), 1, 3); }
     }
-    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -30 + (Math.min(sea, groundY(meteor.x)) + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
-    if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, 0, vw, H); bx.globalAlpha = 1; flash -= dt * .9; }
+    if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
+    if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; flash -= dt * .9; }
     if (S.shocks.some(q => q.type === 'flare')) { const c = ['#5ef2b8', '#8f7bff', '#f27bd0']; for (let x = v0; x < v1; x += 3) { const y = 22 + Math.sin(x * .02 + clock * .5) * 10 + Math.sin(x * .05 - clock) * 5; bx.globalAlpha = .28; rect(c[Math.floor(x / 90) % 3 | 0], x, y, 2, 16 + 8 * Math.sin(x * .09 + clock)); } bx.globalAlpha = 1; }
     shake = Math.max(0, shake - dt);
   }
@@ -342,20 +344,23 @@
 
   /* ---------- カメラ ---------- */
   const minZ = c => Math.max(1, c.width / W, c.height / H), homeZ = c => Math.max(minZ(c), c.height / 245);
-  const restY = () => 118 + 88 * smooth(groundY(view.x), 160, 262);
-  function fitCam(c) { const m = minZ(c), z = Math.max(m, view.z); view.z = clamp(z, m, m + 6); const w = c.width / view.z / 2, h = c.height / view.z / 2; view.x = clamp(view.x, w, W - w); view.y = clamp(view.y, h, H - h); view.hw = w; return [w, h]; }
+  /* 地面が画面の上から8割ほどの所に来る高さ */
+  const landY = (ground, hh) => ground - hh * .6;
+  /* 山のふもとまで映るように、見えている陸でいちばん低い地面に合わせる */
+  function restY(hh) { let g = 0; for (let x = Math.floor(view.x - view.hw * .8); x <= view.x + view.hw * .8; x += 8) g = Math.max(g, Math.min(156, groundY(x))); const l = landY(g, hh); return l + (206 - l) * smooth(groundY(view.x), 160, 262); }
+  function fitCam(c) { const m = minZ(c), z = Math.max(m, view.z); view.z = clamp(z, m, m + 6); const w = c.width / view.z / 2, h = c.height / view.z / 2; view.x = clamp(view.x, w, W - w); view.y = clamp(view.y, h - SKY, H - h); view.hw = w; return [w, h]; }
   function present(cv, dt) {
     if (!view.follow && !view.auto) view.star = null;
     if ((view.follow || view.auto) && !view.drag) {
       if (view.auto) { view.autoT -= dt; if (!view.star || view.star.out || view.autoT < 0) { const live = actors.filter(a => !a.out), best = live.filter(a => a.sp.id === view.want), an = live.filter(a => a.sp.g.kind === HETERO && a.sp.g.cx > .22), busy = an.filter(a => a.prey || (a.act && a.act.k === 'meat')), l = best.length ? best : busy.length && Math.random() < .7 ? busy : an.length ? an : live; view.star = l[Math.floor(Math.random() * l.length)]; view.want = 0; view.autoT = 18; view.z = homeZ(cv) * 1.5; } }
       else if (!view.star || view.star.out || view.star.sp.id !== view.sel) view.star = actors.find(a => a.sp.id === view.sel && !a.out);
-      if (view.star) { const b = box(view.star), q = Math.abs(b[0] - view.x) > view.hw * 1.6 ? 1 : Math.min(1, dt * 1.8); view.x += (b[0] + b[2] / 2 - view.x) * q; view.y += (b[1] + b[3] / 2 - view.y) * q; }
+      if (view.star) { const b = box(view.star), q = Math.abs(b[0] - view.x) > view.hw * 1.6 ? 1 : Math.min(1, dt * 1.8); view.x += (b[0] + b[2] / 2 - view.x) * q; const g = groundY(b[0] + b[2] / 2), my = b[1] + b[3] / 2; view.y += ((g < sm.sea ? Math.min(my, landY(g, cv.height / view.z / 2)) : my) - view.y) * q; }
     }
-    if (view.autoY && !view.star) view.y += (restY() - view.y) * Math.min(1, dt * 4);
+    if (view.autoY && !view.star) view.y += (restY(cv.height / view.z / 2) - view.y) * Math.min(1, dt * 4);
     const [hw, hh] = fitCam(cv), z = view.z, c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
     const j = shake > 0 ? Math.round(Math.sin(clock * 60) * 2 * Math.min(1, shake)) * z : 0;
     const ox = Math.round((hw - view.x) * z) + j, oy = Math.round((hh - view.y) * z);
-    c.fillStyle = '#14182b'; c.fillRect(0, 0, cv.width, cv.height); { const a = Math.max(0, Math.floor(view.x - hw) - 3), b = Math.min(W, Math.ceil(view.x + hw) + 3); c.drawImage(buf, a, 0, b - a, H, ox + a * z, oy, (b - a) * z, H * z); }
+    c.fillStyle = '#14182b'; c.fillRect(0, 0, cv.width, cv.height); { const a = Math.max(0, Math.floor(view.x - hw) - 3), b = Math.min(W, Math.ceil(view.x + hw) + 3); c.drawImage(buf, a, 0, b - a, H + SKY, ox + a * z, oy - SKY * z, (b - a) * z, (H + SKY) * z); }
     if (view.sel) { c.fillStyle = '#ffe08a'; for (const a of actors) if (a.sp.id === view.sel && a.a > .5) { let [x, y, w, h] = box(a); x = Math.round(ox + (x - 1) * z); y = Math.round(oy + (y - 1) * z); w = Math.round((w + 2) * z); h = Math.round((h + 2) * z); const l = Math.round(2 * z), t = Math.max(1, Math.floor(z / 2)); for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { c.fillRect(px, py, l * dx, t * dy); c.fillRect(px, py, t * dx, l * dy); } } }
     view.ox = ox; view.oy = oy;
   }

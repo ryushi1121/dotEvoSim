@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id), KEY = 'dot-planet-v3', { clamp } = Sim;
   const cv = $('world'), tree = $('tree'), view = World.view;
-  let S = load() || Sim.create(), speed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
+  let S = load() || Sim.create(), speed = 1, lastSpeed = 1, acc = 0, last = 0, hover = 0, group = '', toastQ = [], toastT = 0, uiT = 0, saveT = 0, logSeen = null, armed = 0;
 
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && (s.v === 3 || s.v === 4) && Array.isArray(s.species)) { if (s.v === 3) Sim.migrate(s); Sim.splitLog(s); s.fx = []; Sim.computeEnv(s); return s; } } catch (e) { /* 壊れた保存は無視 */ } return null; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
@@ -21,7 +21,7 @@
   $('drift').addEventListener('change', e => { S.drift = e.target.checked; Sim.computeEnv(S); });
   $('dis').addEventListener('click', e => { const d = e.target.dataset.d; if (d) { Sim.disaster(S, d); drain(); } });
 
-  function setSpeed(v) { speed = v; for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', +b.dataset.speed === v); }
+  function setSpeed(v) { speed = v; if (v) lastSpeed = v; for (const b of document.querySelectorAll('[data-speed]')) b.setAttribute('aria-pressed', +b.dataset.speed === v); }
   document.querySelector('.seg').addEventListener('click', e => { if (e.target.dataset.speed) setSpeed(+e.target.dataset.speed); });
   function setAuto(v) { view.auto = v; view.star = null; view.autoT = 0; if (v) { view.follow = false; } else view.z = World.homeZ(cv); $('b-auto').setAttribute('aria-pressed', v); }
   $('b-auto').addEventListener('click', () => setAuto(!view.auto));
@@ -35,7 +35,7 @@
     if ($('zukan').open || e.target === $('zukan')) return; // 図鑑を見ている間に、うしろの星を動かさない
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'h' || e.key === 'H') bare(!document.body.classList.contains('bare'));
-    else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
+    else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
     else if (e.key === 'Escape') select(0);
     else if (e.target === cv && e.key.startsWith('Arrow')) { e.preventDefault(); stopCam(); view.x += e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0; view.y += e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0; }
     else if (e.key === '+' || e.key === '=') view.z++; else if (e.key === '-') view.z--;
@@ -85,7 +85,7 @@
     if (id) { const c = (alive(id) || rec(id)).g.c; if (group !== c) { group = c; $('treescroll').scrollTop = 0; } }
     drawTree(); if (id && geo && geo.rows) { const i = geo.rows.findIndex(t => t.id === id), b = $('treescroll'), y = 18 + i * geo.lh; if (i >= 0 && (y < b.scrollTop + 18 || y > b.scrollTop + b.clientHeight - 14)) b.scrollTop = y - b.clientHeight / 2; }
   }
-  function followLabel() { $('c-follow').textContent = view.follow ? '追うのをやめる' : '追いかける'; $('c-follow').setAttribute('aria-pressed', view.follow); }
+  function followLabel() { $('c-follow').textContent = view.follow ? '追うのをやめる' : '追いかける'; $('c-follow').setAttribute('aria-pressed', view.follow); $('card').classList.toggle('chase', view.follow && !!alive(view.sel)); }
   $('card-x').addEventListener('click', () => select(0));
   $('c-follow').addEventListener('click', () => { const v = !view.follow; if (v) { stopCam(); view.follow = true; view.z = Math.max(view.z, World.homeZ(cv) * 1.5); } else view.follow = false; followLabel(); });
   function pathOf(c) { const o = []; for (let k = c, i = 0; k && i < 12; k = S.cls[k] && S.cls[k].p, i++) o.unshift(Sim.CLS[k].n); return o.join(' → '); }
