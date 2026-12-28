@@ -39,3 +39,28 @@ for (const type of ['meteor', 'erupt', 'ice', 'flare', 'plague']) {
     assertHealthy(s);
   });
 }
+
+const beast = (c, more) => ({ c, kind: Sim.HETERO, cx: .7, size: .5, hab: 4.1, dry: .3, topt: 18, diet: .2, loco: .4, armor: 0, sense: .4, fly: .2, warm: 0, neck: .4, tail: .5, bulk: .5, crest: .3, pat: .2, legs: .6, ...more });
+const winged = (g, flying, r) => { Sim.takeOff(g, flying, r); return g.fly > .4; };
+
+test('爬虫類と哺乳類は、まれに枝分かれで翼を持ち、小さな体になる', () => {
+  for (const [c, name] of [['rept', '翼竜のなかま'], ['mamm', 'コウモリのなかま']]) {
+    const g = beast(c);
+    assert.ok(winged(g, 0, 0), c);
+    assert.ok(g.size <= .3);
+    assert.equal(Sim.sub(g), name);
+  }
+});
+
+test('翼を持たない枝は、半端な翼を残さない', () => {
+  const g = beast('rept');
+  Sim.takeOff(g, 0, .999);
+  assert.equal(g.fly, 0);
+  assert.equal(g.size, .5);
+});
+
+test('空を飛ぶなかまがすでにいる・水中・知性を持つ種では、翼は生まれない', () => {
+  assert.equal(winged(beast('mamm'), 1, 0), false);
+  assert.equal(winged(beast('mamm', { hab: 1 }), 0, 0), false);
+  assert.equal(winged(beast('mamm', { cx: .95, sense: .9, fly: 0 }), 0, 0), false);
+});

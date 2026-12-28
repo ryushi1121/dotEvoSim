@@ -15,11 +15,11 @@ test('枠は全分類と知性を持つ種の全種類に対応する', () => {
   assert.deepEqual(Zukan.SLOTS.map(s => s.id).sort(), want.sort());
 });
 
-test('集める対象は、なかま 78 と知性 9 の合計 87', () => {
+test('集める対象は、なかま 80 と知性 9 の合計 89', () => {
   const ids = Zukan.SLOTS.flatMap(s => s.kinds);
-  assert.equal(Zukan.TOTAL, 87);
-  assert.equal(ids.length, 87);
-  assert.equal(new Set(ids).size, 87);
+  assert.equal(Zukan.TOTAL, 89);
+  assert.equal(ids.length, 89);
+  assert.equal(new Set(ids).size, 89);
 });
 
 test('個体数が 0.8 以上になってから登録する', () => {
@@ -56,8 +56,12 @@ test('同じ種でも、体が変わって別のなかまになれば登録す�
 });
 
 test('一覧にないなかまは登録せず、落ちもしない', () => {
-  const x = species('rept/lizard', 3); x.g.fly = .8; // 今の計算では出現できない翼竜
+  const x = species('rept/lizard', 3); x.g.c = 'まだない分類'; // sim.js だけに分類を足した場合
   assert.deepEqual(Zukan.scan({}, state([x])), []);
+});
+
+test('翼竜とコウモリも登録する', () => {
+  assert.deepEqual(Zukan.scan({}, state([species('rept/pterosaur', 3), species('mamm/bat', 3)])), ['rept/pterosaur', 'mamm/bat']);
 });
 
 test('系統樹の記録から、絶滅した種も拾う', () => {
@@ -111,10 +115,10 @@ test('前の形式の記録を、なかまに分けて引き継ぐ', () => {
 
 test('分類の枠は、出会った数と代表の記録を返す', () => {
   const book = {};
-  assert.deepEqual(Zukan.progress(book, 'mamm'), [0, 11]);
+  assert.deepEqual(Zukan.progress(book, 'mamm'), [0, 12]);
   assert.equal(Zukan.cover(book, 'mamm'), '');
   Zukan.scan(book, state([species('mamm/whale', 3), species('mamm/mouse', 3)]));
-  assert.deepEqual(Zukan.progress(book, 'mamm'), [2, 11]);
+  assert.deepEqual(Zukan.progress(book, 'mamm'), [2, 12]);
   assert.equal(Zukan.cover(book, 'mamm'), 'mamm/mouse');
   assert.deepEqual(Zukan.progress(book, 'mind:mamm'), [0, 1]);
 });

@@ -362,6 +362,14 @@
     }
   }
 
+  /* 獣や爬虫類の翼。少しずつ伸ばすと飛べないうちに損をして消えるので、鳥と同じく飛べる大きさで生まれる。
+   * WING は枝分かれ1回あたりの確率。flying は空を飛ぶなかまの数で、空の席は分類ごとに1つ */
+  const WING = .02;
+  function takeOff(g, flying, r) {
+    g.fly = 0; if (flying || g.hab <= 2.65 || isMind(g) || r >= WING) return;
+    g.fly = .5; g.size = Math.min(g.size, .3);
+  }
+
   /* 種分化: 体制(複雑さ)や栄養のとり方が変わるのは分岐のときだけ */
   function speciate(s) {
     const m = .25 + .75 * Math.min(s.eff.ray, 5);
@@ -402,7 +410,7 @@
       gate(g, s);
       if (g.c === 'mamm' || g.c === 'rept') { // 空や海へ進出できる枝は少しだけ。残りは陸で多様化する
         const kin = s.species.filter(o => o.N > 0 && o.g.c === g.c);
-        if (g.fly <= .4 || kin.filter(o => o.g.fly > .4).length >= 1) g.fly = 0;
+        takeOff(g, kin.filter(o => o.g.fly > .4).length, Math.random());
         if (g.hab <= 2.65 && kin.filter(o => o.g.hab <= 2.65).length >= 2) { home = Math.max(3, home); g.hab = BIO[home].ax; g.topt = s.eff.lt[home]; g.dry = s.eff.dry[home]; }
       }
       const same = s.species.filter(o => o.N > 0 && o.g.c === g.c);
@@ -614,7 +622,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, BRANCH, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, BRANCH, takeOff, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

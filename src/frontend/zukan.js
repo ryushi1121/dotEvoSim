@@ -18,14 +18,13 @@
   const WISE = { cx: .95, sense: .9, size: .5, fly: 0, armor: .1, diet: .5 };
 
   /* ---------- なかま ----------
-   * 分類ごとの [ID, Sim.sub が返す名前, LOOK から変えるところ]。前にあるものほど、枠の絵に選ばれやすい。
-   * 翼竜とコウモリは、今の sim.js では翼が育たず出現できないので入れていない */
+   * 分類ごとの [ID, Sim.sub が返す名前, LOOK から変えるところ]。前にあるものほど、枠の絵に選ばれやすい */
   const KINDS = {
     mamm: [['deer', 'シカ・ウマのなかま', { neck: .8, legs: .95, bulk: .15, tail: .3 }], ['mouse', 'ネズミのなかま', { size: .15, legs: .15, tail: 1 }], ['goat', 'ヤギのなかま', { topt: 8, hab: 4.7, dry: .5, size: .4, legs: .7, bulk: .3, crest: .8, tail: .1 }], ['camel', 'ラクダのなかま', { dry: .95, hab: 4.5, neck: 1, legs: 1, bulk: .5 }], ['elephant', 'ゾウ・サイのなかま', { size: .9 }], ['mammoth', 'マンモスのなかま', { size: .9, topt: 0, hab: 4.9, dry: .55 }],
-      ['wolf', 'オオカミ・ネコのなかま', { diet: .8, legs: .6, bulk: .1, tail: 1, neck: .2 }], ['weasel', 'イタチのなかま', { diet: .8, size: .2, legs: .1, bulk: 0, tail: .9, neck: .5 }], ['snowcat', 'ユキヒョウ・シロクマのなかま', { diet: .8, topt: 0, hab: 4.9, dry: .55 }], ['whale', 'クジラのなかま', { hab: 1, dry: 0, size: .9 }], ['dolphin', 'イルカ・アザラシのなかま', { hab: 1, dry: 0, size: .45 }]],
+      ['wolf', 'オオカミ・ネコのなかま', { diet: .8, legs: .6, bulk: .1, tail: 1, neck: .2 }], ['weasel', 'イタチのなかま', { diet: .8, size: .2, legs: .1, bulk: 0, tail: .9, neck: .5 }], ['snowcat', 'ユキヒョウ・シロクマのなかま', { diet: .8, topt: 0, hab: 4.9, dry: .55 }], ['whale', 'クジラのなかま', { hab: 1, dry: 0, size: .9 }], ['dolphin', 'イルカ・アザラシのなかま', { hab: 1, dry: 0, size: .45 }], ['bat', 'コウモリのなかま', { size: .2, fly: .7 }]],
     bird: [['small', '小鳥のなかま', { size: .2 }], ['eagle', 'ワシのなかま', { diet: .8 }], ['ostrich', 'ダチョウのなかま', { fly: 0, size: .5, hab: 4.3, dry: .55 }], ['terror', '恐鳥のなかま', { fly: 0, size: .75, diet: .8 }], ['penguin', 'ペンギンのなかま', { fly: 0, hab: 2.4, dry: 0, topt: 4 }]],
     dino: [['theropod', '獣脚類(肉食恐竜)', {}], ['sauropod', '竜脚類(首の長い恐竜)', { diet: .1, neck: .8 }], ['armored', '鎧竜・角竜のなかま', { diet: .1, armor: .6 }], ['ornithopod', '鳥脚類のなかま', { diet: .1, neck: .3, size: .5 }]],
-    rept: [['lizard', 'トカゲのなかま', { size: .3 }], ['turtle', 'カメのなかま', { armor: .6 }], ['snake', 'ヘビのなかま', { legs: .1 }], ['croc', 'ワニのなかま', { size: .75, diet: .8, hab: 3.5, dry: .1 }], ['monitor', 'オオトカゲのなかま', { size: .75, diet: .8, hab: 4.3, dry: .55 }], ['desert', 'サバクトカゲのなかま', { size: .3, hab: 4.5, dry: .95 }], ['plesiosaur', '首長竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .8 }], ['ichthyosaur', '魚竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .2 }]],
+    rept: [['lizard', 'トカゲのなかま', { size: .3 }], ['turtle', 'カメのなかま', { armor: .6 }], ['snake', 'ヘビのなかま', { legs: .1 }], ['croc', 'ワニのなかま', { size: .75, diet: .8, hab: 3.5, dry: .1 }], ['monitor', 'オオトカゲのなかま', { size: .75, diet: .8, hab: 4.3, dry: .55 }], ['desert', 'サバクトカゲのなかま', { size: .3, hab: 4.5, dry: .95 }], ['plesiosaur', '首長竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .8 }], ['ichthyosaur', '魚竜のなかま', { hab: 1.5, dry: 0, diet: .8, neck: .2 }], ['pterosaur', '翼竜のなかま', { size: .3, fly: .7, diet: .8 }]],
     amph: [['frog', 'カエルのなかま', {}], ['newt', 'サンショウウオのなかま', { tail: .8 }], ['bigfrog', '巨大カエルのなかま', { size: .7 }], ['bignewt', '巨大サンショウウオのなかま', { size: .7, tail: .8 }]],
     fish: [['bony', '硬骨魚のなかま', {}], ['shark', 'サメのなかま', { size: .7, diet: .8 }], ['armored', '甲冑魚のなかま', { armor: .6 }]],
     insc: [['dragonfly', 'トンボのなかま', {}], ['beetle', '甲虫のなかま', { armor: .5 }], ['ant', 'アリのなかま', { fly: 0 }], ['bigdragonfly', '巨大トンボのなかま', { size: .6 }], ['bigbeetle', '巨大甲虫のなかま', { size: .6, armor: .5, fly: 0 }], ['bigant', '巨大アリのなかま', { size: .6, fly: 0 }]],
