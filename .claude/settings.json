@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "Write-Output '{\"systemMessage\": \"[handoffs] セッション終了前に _handoffs.md を更新してください（未完了タスク・次にやること・確認事項）。\"}'",
+            "shell": "powershell"
+          }
+        ]
+      }
+    ]
+  }
+}

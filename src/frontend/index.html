@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドットの星 — 進化を眺める</title>
+<meta name="claude:search" content="ドット絵の生命進化シミュレーションゲーム。気温・雨・日光・海面などの環境をつまみで変え、隕石や氷期を起こしながら、海から陸へ広がる生き物の進化を眺める。横長のドット絵の世界、系統樹、生き物の詳細カードつき。放置ゲーム、箱庭、evolution sim, god game。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2323699f' d='M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z'/%3E%3Cpath fill='%235f9f42' d='M2 1h3v2H3v1H1V2h1zM5 4h2v2H5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="scene" aria-label="星のようす">
+    <canvas id="world" tabindex="0" aria-label="生き物のいる世界。ドラッグで移動、ホイールで拡大、クリックで生き物を調べる"></canvas>
+    <header id="hud">
+      <h1 id="era">原始の海</h1>
+      <dl>
+        <div><dt>誕生から</dt><dd id="s-time">0年</dd></div>
+        <div><dt>酸素</dt><dd id="s-o2">0%</dd></div>
+        <div><dt>気温</dt><dd id="s-temp">18℃</dd></div>
+        <div><dt>種</dt><dd id="s-sp">1</dd></div>
+      </dl>
+      <p id="s-lord"></p>
+    </header>
+    <div id="toast" role="status" aria-live="polite" hidden><strong></strong><p></p></div>
+    <aside id="card" hidden>
+      <button id="card-x" class="x" aria-label="閉じる">×</button>
+      <canvas id="portrait" width="88" height="66"></canvas>
+      <h2 id="c-name"></h2>
+      <p id="c-cls"></p>
+      <p id="c-desc"></p>
+      <button id="c-follow">追いかける</button>
+      <div id="c-bars"></div>
+      <p id="c-line"></p>
+      <p id="c-path"></p>
+      <p id="c-slow">観察中は進化がゆっくり進む</p>
+    </aside>
+    <canvas id="map" tabindex="0" aria-label="世界の全体地図。クリックした場所へ移動する"></canvas>
+    <nav id="bar" aria-label="時間とカメラ">
+      <div class="seg" role="group" aria-label="時間の速さ">
+        <button data-speed="0">停止</button><button data-speed="1">1倍</button><button data-speed="3">3倍</button><button data-speed="10">10倍</button>
+      </div>
+      <button id="b-auto" aria-pressed="false">自動カメラ</button>
+      <button id="b-hide" title="Hキーでも切り替え">画面だけ</button>
+    </nav>
+    <button id="b-show" hidden>操作を表示</button>
+  </section>
+
+  <section id="treebox" aria-label="系統樹">
+    <header><h2>系統樹</h2><button id="t-all" hidden>全体にもどる</button><b id="t-name"></b><small id="t-help"></small></header>
+    <p id="path" aria-label="陸の主役の移り変わり"></p>
+    <div id="treescroll"><canvas id="tree"></canvas></div>
+  </section>
+
+  <section id="panel" aria-label="環境">
+    <h2>環境</h2>
+    <div id="sliders"></div>
+    <p id="favor"></p>
+    <label class="check"><input type="checkbox" id="drift"> 気候のゆらぎと自然災害をまかせる</label>
+    <h2>天変地異</h2>
+    <div id="dis">
+      <button data-d="meteor">隕石</button><button data-d="erupt">大噴火</button><button data-d="ice">氷期</button><button data-d="flare">宇宙線</button><button data-d="plague">疫病</button>
+    </div>
+    <h2>できごと</h2>
+    <ol id="log"></ol>
+    <button id="reset">新しい星ではじめる</button>
+    <h2>これまでの星</h2>
+    <ol id="past"></ol>
+  </section>
+</main>
+<script src="sim.js"></script>
+<script src="sprites.js"></script>
+<script src="world.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "dot-no-hoshi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ドットの星 — 生命の進化を眺めるドット絵シミュレーションゲーム",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test"
+  }
+}
