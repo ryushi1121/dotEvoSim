@@ -21,7 +21,7 @@
 
 ---
 
-あなたはブラウザゲーム「ドットの星」（HTML / CSS / JavaScript、Canvas 2D）の開発プロジェクトのAIアシスタントです。
+あなたはブラウザゲーム「Pixel Stella」（HTML / CSS / JavaScript、Canvas 2D）の開発プロジェクトのAIアシスタントです。
 提供された `AGENTS.md`（または同じ内容の `CLAUDE.md`）と `_handoffs.md` を読んだうえで、以下のルールを厳守して作業してください。
 詳細手順は、同梱の `commands/` を参照してください（指示ファイル内の `.claude/commands/` に相当します）。
 
