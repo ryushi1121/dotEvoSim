@@ -614,7 +614,7 @@ s.eraC = s.lord[1] || (s.flags.lanimal && !s.lord[0] ? s.eraC : s.lord[0]) || s.
     return s.eraC ? ERA[s.eraC] : f.multi ? '多細胞の時代' : f.o2 ? '酸素の時代' : f.photo ? '光の時代' : '原始の海';
   }
 
-  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
+  const Sim = { W, H, SX, VOLC, LAKES, BIO, NH, HAB, zoneMap, migrate, CLS, BRANCH, sub, o2goal, TYPES, affinity, LANDER, SWIMMER, MIND, ERA, WHY, FOOD, isMind, isCeph, benthic, CHEMO, PHOTO, HETERO, terrain, seaY, zones, create, step, computeEnv, disaster, form, describe, mainHab, era, fmt, clamp, smooth, groupOf };
   root.Sim = Sim;
   if (typeof module !== 'undefined') module.exports = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,7 +26,7 @@
 ## 開発コマンド
 
 - `npm start` — 開発用サーバーを起動（http://localhost:5173 。ポートは環境変数 `PORT` で変更可）
-- `npm test` — シミュレーションのテストを実行
+- `npm test` — シミュレーションと図鑑のテストを実行
 
 ---
 
@@ -72,9 +72,10 @@
 
 ## JavaScript（ブラウザ）
 
-- 読み込み順は `sim.js` → `sprites.js` → `world.js` → `ui.js`。後のファイルが前のファイルのグローバル（`Sim` / `Sprites` / `World`）に依存するため、順番を変えない
-- `sim.js` には DOM・Canvas の処理を入れない（Node でテストできる状態を保つため）
+- 読み込み順は `sim.js` → `zukan.js` → `sprites.js` → `world.js` → `ui.js`。後のファイルが前のファイルのグローバル（`Sim` / `Zukan` / `Sprites` / `World`）に依存するため、順番を変えない
+- `sim.js` と `zukan.js` には DOM・Canvas の処理を入れない（Node でテストできる状態を保つため）
 - 保存データの形を変えるときは、`sim.js` の `migrate` と `ui.js` の `load` を合わせて更新し、以前の星を読み込めるようにする
+- 分類（`CLS`）や知性を持つ種（`MIND`）を増やすときは、`zukan.js` の並び順と影の見本にも足す
 - 進化は乱数で変わるため、テストでは特定の結果ではなく、常に成り立つ条件を確かめる
 - フレームワーク・ビルドツール・外部パッケージの導入は、事前にユーザーへ確認する
 
@@ -105,11 +106,13 @@
 │       ├── index.html     ← 画面の骨組み
 │       ├── style.css      ← 見た目
 │       ├── sim.js         ← 進化シミュレーション本体（描画に依存しない）
+│       ├── zukan.js       ← 生き物図鑑の判定・読み書き（描画に依存しない）
 │       ├── sprites.js     ← 遺伝子からドット絵を作る
 │       ├── world.js       ← 世界の描画・カメラ
 │       └── ui.js          ← 操作パネル・系統樹・保存・メインループ
 └── tests/
-    └── sim.test.js        ← sim.js のテスト
+    ├── sim.test.js        ← sim.js のテスト
+    └── zukan.test.js      ← zukan.js のテスト
 ```
 
 ---
