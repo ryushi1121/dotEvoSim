@@ -45,6 +45,9 @@
     p[OUT] = hsl(h + 25, 40, 13); p[DARK] = hsl(h + 16, s, 31 + dl); p[BASE] = hsl(h, s, 47 + dl); p[LITE] = g.kind === PHOTO && cold ? '#eef3f5' : hsl(h - 14, s + 10, Math.min(94, 66 + dl));
     p[BELLY] = hsl(h - 20, dl > 20 ? 12 : 45, dl > 20 ? 92 : 80); p[ACC] = hsl(h2, 66, 58); p[ACCD] = hsl(h2 + 14, 55, 38); p[WHITE] = '#f6f2df'; p[BLACK] = '#15121f';
     p[GLOW] = hsl(h2, 90, 78); p[WOOD] = hsl(24 + h2 / 24, 34, 29); p[FAR] = hsl(h + 20, s - 10, 25);
+    if (Sim.isInk(g)) { // インクリング: あざやかなインクの色の髪と、明るい肌
+      p[OUT] = '#1d1730'; p[BASE] = hsl(24, 62, 73); p[LITE] = hsl(30, 80, 84); p[DARK] = hsl(16, 45, 57); p[ACC] = hsl(h2, 92, 58); p[ACCD] = hsl(h2 + 10, 85, 40); p[GLOW] = hsl(h2 - 12, 100, 78); p[FAR] = '#3b3854'; p[BELLY] = '#e9ecf2';
+    }
     return p;
   }
 
@@ -242,6 +245,38 @@
     decorate(gr, g, rng(g.seed), x0, x1); gr.set(x0 + 1, cy - 1, WHITE); gr.set(x0 + 1, cy, BLACK);
     return finish(gr, { shade: true, outline: true });
   }
+  function octopusSwim(g, f, L) { // 泳ぐタコ。丸い頭と、うしろになびく腕
+    const r = Math.max(2.5, L * .23), gr = new Grid(L * 1.5 + 8, r * 2.6 + 8), cy = gr.h / 2, x0 = L * .72 + 3;
+    for (let i = 0; i < 6; i++) { const q = (i - 2.5) / 2.5, n = L * (.55 + (i % 2) * .12); for (let k = 0; k < n; k++) { const y = cy + q * r * (.6 + .5 * k / n) + Math.sin(k * .5 + f * Math.PI / 2 + i) * (k / n) * 1.8; gr.set(x0 - k, y, i % 2 ? DARK : BASE); if (k < n * .5) gr.set(x0 - k, y + 1, i % 2 ? DARK : BASE); } }
+    gr.disc(x0 + r * .1, cy, r * .75, r * .8, BASE); gr.disc(x0 + r * 1.2, cy - r * .1, r * 1.15, r * (1 + (f % 2) * .08), BASE);
+    decorate(gr, g, rng(g.seed), x0 + r * .4, gr.w); for (const y of [-r * .45, r * .3]) { gr.set(x0 + r * .1, cy + y, WHITE); gr.set(x0 + r * .1 - 1, cy + y, BLACK); }
+    return finish(gr, { shade: true, outline: true });
+  }
+  function squidFolk(g, f, L) { // 知恵を持つイカ。腕で立ち、とがった頭とひれを持つ
+    const r = Math.max(2.6, L * .17), gr = new Grid(r * 6 + 8, r * 6.4 + 6), cx = Math.round(gr.w * .45), bot = gr.h - 2, cy = bot - r * 2.4, top = cy - r * 3.3, ph = f * Math.PI / 2;
+    for (let i = 0; i < 5; i++) { const q = (i - 2) / 2, up = (i + f) % 3 === 0 ? 1.5 : 0; gr.line(cx + q * r * .6, cy + r * .5, cx + q * r * 1.3 + Math.sin(ph + i), bot - up, r * .3, .6, i % 2 ? DARK : BASE); }
+    gr.tri(cx - r * 1.9, top + r * 1.7, cx + r * 1.9, top + r * 1.7, cx, top - r * .1, ACC);
+    gr.line(cx, cy, cx, top + r * 1.2, r * .95, r * .8, BASE); gr.line(cx, top + r * 1.2, cx, top, r * .8, .5, BASE); decorate(gr, g, rng(g.seed), 0, cx);
+    for (const k of [-.3, .5]) { const x = Math.round(cx + r * k), y = Math.round(cy - r * .1); gr.set(x, y, WHITE); gr.set(x + 1, y, BLACK); gr.set(x, y - 1, WHITE); gr.set(x + 1, y - 1, BLACK); }
+    const hx = cx + r * 1.8; gr.line(cx + r * .7, cy + r * .5, hx, cy + r * .4 + Math.sin(ph) * .6, r * .24, .6, ACC); tool(gr, g, hx, cy + r * .4, bot);
+    return finish(gr, { shade: true, outline: true });
+  }
+  function inkling(g, f, L) { // 文明が進んだイカ。二本の長い腕が髪のように垂れ、目のまわりが黒い
+    const u = Math.max(.8, L / 20), gr = new Grid(26 * u + 6, 29 * u + 6), x = Math.round(gr.w * .45), foot = gr.h - 3, hip = foot - 6 * u, neck = hip - 6 * u, hy = neck - 4.2 * u, ph = f * Math.PI / 2, sw = Math.sin(ph), hr = 5.2 * u;
+    gr.line(x - 3 * u, hy, x - 5.6 * u - sw * .6, neck + 5.5 * u, 1.9 * u, 1 * u, ACCD); gr.disc(x - 5.8 * u - sw * .6, neck + 5.2 * u, 1.3 * u, 1.3 * u, ACC); // うしろの髪
+    gr.line(x - 3 * u, neck + 2 * u, x - 3 * u, hip - 1, 1.5 * u, 1.5 * u, GLOW); gr.line(x - 3.6 * u, neck + 1, x - 2.4 * u, neck + 1, .6, .6, BLACK); // 背中のインク入れ
+    for (const [q, c] of [[Math.PI, DARK], [0, BASE]]) { const fx = x + Math.sin(ph + q) * 2.6 * u, up = Math.max(0, Math.cos(ph + q)) * 1.2 * u; gr.line(x, hip, fx, foot - 1 - up, 1 * u, .9 * u, c); gr.line(fx - .6, foot - up, fx + 1.8 * u, foot - up, .8, .8, c === BASE ? ACC : ACCD); }
+    gr.line(x, neck + u, x, hip, 1.9 * u, 2.1 * u, BELLY); gr.line(x - 1.8 * u, hip, x + 1.8 * u, hip, .9 * u, .9 * u, FAR); gr.line(x + 1, neck + 2.4 * u, x + 1.8 * u, neck + 2.4 * u, .5, .5, ACC);
+    gr.disc(x + .6 * u, hy, hr, hr * .88, BASE);
+    gr.disc(x - .3 * u, hy - 3 * u, hr * 1.02, hr * .5, ACC); gr.tri(x - 3.5 * u, hy - 4 * u, x + 3 * u, hy - 4 * u, x - 1.2 * u, hy - 8 * u, ACC); gr.line(x - 3.6 * u, hy - 2 * u, x - 3.4 * u, hy + 2 * u, 1.2 * u, 1 * u, ACC); // 頭の先はイカのとがった形
+    const ex = x + 1.6 * u, ey = hy + .9 * u; gr.line(ex - 1.7 * u, ey, ex + 3.2 * u, ey, 1.2 * u, 1.2 * u, BLACK);
+    for (const k of [-.9, 2.3]) { const a = Math.round(ex + k * u), b = Math.round(ey); gr.set(a, b, WHITE); gr.set(a, b - 1, WHITE); gr.set(a + 1, b - 1, WHITE); gr.set(a + 1, b, GLOW); }
+    gr.set(ex + 1.6 * u, hy + 3.2 * u, DARK);
+    gr.line(x - 3.2 * u, hy + .6 * u, x - 3.6 * u + sw * .6, neck + 5 * u, 1.5 * u, 1 * u, ACC); gr.disc(x - 3.7 * u + sw * .6, neck + 5.2 * u, 1.3 * u, 1.3 * u, GLOW); // 手前の髪。先だけ色がうすい
+    const hx = x + 7 * u, hh = neck + 3.4 * u + sw * .5; gr.line(hx - .4, hh + 4 * u, hx + 1.4 * u, hh - 6 * u, .5, .5, WOOD); gr.line(hx + 1.2 * u, hh - 6 * u, hx + 1.8 * u, hh - 6 * u, .8, .8, BELLY); gr.disc(hx + 1.7 * u, hh - 8.2 * u, 1.3 * u, 1.8 * u, ACC); gr.set(hx + 1.9 * u, hh - 10.2 * u, GLOW); // インクのついた大きな筆
+    gr.line(x + 1.4 * u, neck + 1.8 * u, hx, hh, .9 * u, .8 * u, BASE);
+    return finish(gr, { shade: true, outline: true });
+  }
   function ant(g, f, L) { // 羽のない虫: アリ、甲虫、巨大な虫
     const r = Math.max(1.6, L * .13), ph = f * Math.PI / 2, gr = new Grid(L * 1.7 + 8, r * 4.6 + 7), bot = gr.h - 2, cy = bot - r * 1.9, cx = gr.w * .48, beetle = g.armor > .3;
     const legs = (c, q) => { for (let i = 0; i < 3; i++) { const x = cx + (i - 1) * r * .7, d = (i - 1) * r * 1.3, sw = Math.sin(ph + i * 2 + q) * r * .5; gr.line(x, cy + r * .3, x + d * .7, cy - r * .5, .5, .5, c); gr.line(x + d * .7, cy - r * .5, x + d * 1.5 + sw, bot, .5, .5, c); } };
@@ -320,7 +355,7 @@
     const L = lenOf(g), sea = g.hab < 2.65;
     switch (g.c) {
       case 'cnid': return jelly(g, f, L); case 'worm': return fish(g, f, L);
-      case 'moll': return Sim.isCeph(g) ? (sea ? squid(g, f, L) : octopus(g, f, L)) : shell(g, f, L);
+      case 'moll': return !Sim.isCeph(g) ? shell(g, f, L) : Sim.isInk(g) ? inkling(g, f, L) : Sim.isSquid(g) && Sim.isMind(g) ? squidFolk(g, f, L) : !sea || Sim.isMind(g) ? octopus(g, f, L) : Sim.isSquid(g) ? squid(g, f, L) : octopusSwim(g, f, L);
       case 'arth': return g.cx < .35 ? shrimp(g, f, L, true) : Sim.benthic(g) ? crab(g, f, L) : shrimp(g, f, L, false);
       case 'arac': return spider(g, f, L); case 'bird': return bird(g, f, L); case 'fish': return fish(g, f, L);
       case 'insc': return g.fly <= .4 && !Sim.isMind(g) ? ant(g, f, L) : walker(g, f, L);
@@ -343,7 +378,7 @@
   }
 
   const cache = new Map();
-  const sig = g => [g.c, Math.round(g.topt / 8), g.topt < 4, Math.round(g.dry * 5), g.dry > .78, g.dry > .42, Sim.isMind(g), Sim.benthic(g), Sim.isCeph(g), g.cx < .22, g.cx < .35, g.armor > .4, g.fly > .4, g.armor > .35, Math.round(g.cx * 14), Math.round(g.size * 14), g.hab > 2.65, g.hab > 2.6, Math.round(g.loco * 6), Math.round(g.armor * 7), Math.round(g.sense * 6), Math.round(g.fly * 5), g.warm > .4, g.diet > .5].join();
+  const sig = g => [g.c, Math.round(g.topt / 8), g.topt < 4, Math.round(g.dry * 5), g.dry > .78, g.dry > .42, Sim.isMind(g), Sim.benthic(g), Sim.isCeph(g), Sim.isSquid(g), Sim.isInk(g), g.cx < .22, g.cx < .35, g.armor > .4, g.fly > .4, g.armor > .35, Math.round(g.cx * 14), Math.round(g.size * 14), g.hab > 2.65, g.hab > 2.6, Math.round(g.loco * 6), Math.round(g.armor * 7), Math.round(g.sense * 6), Math.round(g.fly * 5), g.warm > .4, g.diet > .5].join();
   function get(sp) {
     const k = sig(sp.g); let c = cache.get(sp.id);
     if (!c || c.k !== k) { c = render(sp.g); c.k = k; cache.set(sp.id, c); }

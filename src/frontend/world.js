@@ -22,11 +22,11 @@
   const actors = [], parts = [], clouds = []; for (let i = 0; i < 38; i++) clouds.push({ x: Math.random() * W, y: 48 - Math.random() * (40 + SKY * .7), w: 22 + Math.random() * 34, v: 1 + Math.random() * 2, s: Math.floor(Math.random() * 99) });
   const stars = []; for (let i = 0; i < 150; i++) stars.push([Math.floor(Math.random() * 760), Math.floor(Math.random() * (130 + SKY)) - SKY, Math.random()]);
   const view = { autoY: true, hw: 350, x: 0, y: 160, z: 2, tz: 2, sel: 0, follow: false, auto: false, autoT: 0, drag: false };
-  let S = null, zones = null, zSea = null, day = .3, bgT = 0, syncT = 0, meteor = null, flash = 0, shake = 0, clock = 0, painted = [0, 0], zmap = null;
+  let launch = null, town = null, S = null, zones = null, zSea = null, day = .3, bgT = 0, syncT = 0, meteor = null, flash = 0, shake = 0, clock = 0, painted = [0, 0], zmap = null;
   const cover = new Float32Array(Sim.NH);
   let sm = { o2: 0, light: 1, temp: 18, sea: 150, rain: 1 };
 
-  function setState(s) { S = s; actors.length = 0; parts.length = 0; Sprites.clear(); zSea = null; view.sel = 0; const e = s.eff; sm = { o2: s.o2, light: e.light, temp: e.temp, sea: Sim.seaY(e.sea), rain: e.rain }; bgT = syncT = 0; }
+  function setState(s) { S = s; actors.length = 0; parts.length = 0; launch = null; Sprites.clear(); zSea = null; view.sel = 0; const e = s.eff; sm = { o2: s.o2, light: e.light, temp: e.temp, sea: Sim.seaY(e.sea), rain: e.rain }; bgT = syncT = 0; }
 
   /* 土地ごとの地面の色 [草の上, 草の下, 土] */
   const SOIL = { 3: ['#a9b95e', '#c4a765', '#d9b877'], 4: ['#6a9a44', '#456f3a', '#5f5238'], 5: ['#469443', '#2d6b38', '#6d4f38'], 6: ['#a9bf50', '#83993c', '#a47e4e'], 7: ['#efc678', '#d8a058', '#e3b066'], 8: ['#7f9a5c', '#766c69', '#8d827c'], 9: ['#eef3f5', '#c3d3e2', '#8d827c'] };
@@ -286,10 +286,136 @@
 
   function bones(x, y, w) { x = Math.round(x - w / 2); w = Math.round(w); rect('#f6f2df', x, y - 3, w, 1); for (let i = 1; i < w - 1; i += 2) rect('#d9d2bb', x + i, y - 2, 1, 2); rect('#f6f2df', x + w, y - 4, 3, 3); rect('#15121f', x + w + 1, y - 3, 1, 1); }
 
+  /* ---------- 文明の建物 ----------
+     場所と段階は sim.js が決め、ここでは見た目だけを作る。明かりは夜の暗さに負けないよう、あとからまとめて描く */
+  const LAND_C = { wall: '#c9ad82', shade: '#a3855f', stone: '#a7a3a8', stoneD: '#7d7985', roof: '#a5643c', roofD: '#7f4a30', dark: '#3a3044', wood: '#7a5636', leaf: '#86b34a', ripe: '#e8c95a', metal: '#8a8f9f', metalD: '#5f6475', light: '#ffd87a', glow: '#ffb347', moss: '#5f7d4a' };
+  const SEA_C = { wall: '#7fb0a8', shade: '#578a8a', stone: '#7ea6b4', stoneD: '#557d92', roof: '#b06f8f', roofD: '#85506f', dark: '#1f3550', wood: '#4d7a72', leaf: '#4f9a5c', ripe: '#9cc75a', metal: '#7593a8', metalD: '#4c6a82', light: '#8df7e2', glow: '#4fe0d0', moss: '#3f7d68' };
+  const townCol = v => v.ink ? '#ff5fa2' : Sim.CLS[v.c].col;
+  const lamps = [], wetC = new Map();
+  const soak = c => { if (!wetC.has(c)) wetC.set(c, 'rgb(' + mix(hex(c), [28, 84, 122], .4).map(Math.round).join() + ')'); return wetC.get(c); };
+  /* x を左端とした、地面の上に立つ筆。地面のくぼみは土台の色で埋める */
+  function stand(x, w, wet, base) {
+    let y = H; for (let i = 0; i < w; i++) y = Math.min(y, groundY(x + i));
+    const paint = (c, dx, up, pw, ph) => rect(wet ? soak(c) : c, x + dx, y - up, pw, ph);
+    if (base) for (let i = 0; i < w; i++) { const d = groundY(x + i) - y; if (d > 0) paint(base, i, 0, 1, d); }
+    paint.lamp = (dx, up, pw, ph) => lamps.push([x + dx, y - up, pw, ph, wet]); paint.y = y;
+    return paint;
+  }
+  function hut(x, C, wet, col) {
+    const p = stand(x, 13, wet, C.shade); p(C.wall, 1, 7, 11, 7); p(C.shade, 9, 7, 3, 7);
+    for (let i = 0; i < 6; i++) p(i % 2 ? C.roofD : C.roof, i, 7 + i, 13 - i * 2, 1); p(col, 5, 13, 3, 1);
+    p(C.dark, 3, 5, 3, 5); p(C.dark, 8, 5, 2, 2); p.lamp(8, 5, 2, 2); p.lamp(4, 4, 1, 4);
+  }
+  function house(x, C, wet, col) {
+    const p = stand(x, 13, wet, C.stoneD); p(C.stone, 1, 14, 11, 14); p(C.stoneD, 9, 14, 3, 14);
+    for (let i = 0; i < 4; i++) p(i ? C.roof : C.roofD, i, 15 + i, 13 - i * 2, 1); p(col, 4, 18, 5, 1);
+    p(C.dark, 5, 5, 3, 5); for (const [a, b] of [[3, 12], [7, 12], [3, 8], [8, 8]]) { p(C.dark, a, b, 2, 2); p.lamp(a, b, 2, 2); }
+  }
+  function field(x, C, wet, sea) {
+    for (let i = 0; i < 26; i++) { const gy = groundY(x + i), q = wet ? soak : c => c; rect(q(C.wood), x + i, gy, 1, 2);
+      if (i % 3 === 1) { const h = sea ? 7 + (i * 5) % 5 : 4 + (i * 5) % 2, s = sea && !calm ? Math.round(Math.sin(clock * 1.4 + i)) : 0; rect(q(C.leaf), x + i, gy - h, 1, h); rect(q(C.ripe), x + i + s, gy - h - 1, sea ? 1 : 2, 2); }
+      if (i % 25 === 0 || i === 12) rect(q(C.wood), x + i, gy - 6, 1, 6); rect(q(C.wood), x + i, gy - 3, 1, 1); }
+  }
+  function tower(x, C, wet, col) {
+    const p = stand(x, 11, wet, C.stoneD); p(C.stone, 1, 32, 9, 32); p(C.stoneD, 7, 32, 3, 32); p(C.stone, 0, 35, 11, 4); p(C.stoneD, 8, 35, 3, 4);
+    for (const i of [0, 4, 8]) p(C.stone, i, 38, 3, 3); p(C.wood, 5, 48, 1, 10); const s = calm ? 0 : Math.round(Math.sin(clock * 3)); p(col, 6, 48, 5, 2); p(col, 6, 46 + (s > 0 ? 1 : 0), 4, 2);
+    p(C.dark, 4, 6, 3, 6); for (const up of [28, 21, 14]) { p(C.dark, 3, up, 2, 3); p.lamp(3, up, 2, 3); p(C.dark, 6, up - 3, 2, 3); p.lamp(6, up - 3, 2, 3); }
+  }
+  function works(x, C, wet, col, dt) {
+    const p = stand(x, 28, wet, C.stoneD); for (const [a, h] of [[17, 34], [23, 28]]) { p(C.roof, a, h, 4, h); p(C.roofD, a + 2, h, 2, h); p(col, a, h - 3, 4, 2); }
+    p(C.stone, 0, 12, 28, 12); p(C.stoneD, 0, 3, 28, 3); for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) p(C.metalD, k * 8, 13 + i, 2 + i < 8 ? 8 - i : 1, 1);
+    for (let i = 0; i < 5; i++) { p(C.dark, 2 + i * 5, 9, 3, 3); p.lamp(2 + i * 5, 9, 3, 3); }
+    for (const [a, h] of [[19, 35], [25, 29]]) {
+      if (calm) { if (!wet) for (let i = 0; i < 3; i++) rect('#8b8790', x + a - 1 + i * 2, p.y - h - 3 - i * 4, 3 + i, 3); }
+      else if (Math.random() < dt * 2.4) parts.push(wet ? { x: x + a, y: p.y - h, vx: 0, vy: -10 - Math.random() * 6, w: 1, g: 0, l: 5, c: '#bfeee8', sea: 1 } : { x: x + a, y: p.y - h, vx: 3 + Math.random() * 3, vy: -7 - Math.random() * 4, w: 1, g: 0, l: 3 + Math.random() * 2, c: Math.random() < .5 ? '#77727c' : '#96919a', r: 2 + Math.floor(Math.random() * 2) });
+    }
+  }
+  function ship(p, C, col) { p('#e9ecf2', 13, 32, 8, 27); p('#b9c0d0', 18, 32, 3, 27); p('#e9ecf2', 14, 35, 6, 3); p(col, 15, 38, 4, 3); p(col, 16, 40, 2, 2); p(col, 13, 14, 8, 2); p(col, 10, 10, 3, 6); p(col, 21, 10, 3, 6); p(C.dark, 14, 5, 6, 1); p(C.dark, 15, 27, 3, 3); }
+  function pad(x, C, wet, sea, col, gone) {
+    let p; if (sea) { const y = Math.round(sm.sea) + 1; p = (c, dx, up, w, h) => rect(c, x + dx, y - up, w, h); p.lamp = (dx, up, w, h) => lamps.push([x + dx, y - up, w, h, false]); p(C.roof, 0, 1, 28, 2); p(C.stoneD, 2, -1, 24, 2); for (const i of [3, 23]) p(C.metalD, i, -3, 2, 7); } // 海の文明の発射台は、海面に浮かべる
+    else p = stand(x, 28, wet, C.stoneD);
+    p(C.stoneD, 0, 3, 28, 3); p(C.stone, 0, 4, 28, 1);
+    p(C.metalD, 3, 40, 1, 36); p(C.metalD, 7, 40, 1, 36); for (let i = 5; i < 40; i += 5) { p(C.metal, 3, i + (i % 2), 5, 1); } p(C.metal, 7, 31, 6, 1); p(C.metal, 7, 18, 6, 1);
+    if (!gone) { ship(p, C, col); p.lamp(15, 27, 3, 3); } if (calm || clock % 1.6 < .8) p.lamp(5, 41, 1, 1);
+  }
+  /* 遺跡。くずれ方は場所ごとに変え、見るたびに変わらないようにする */
+  function ruin(x, h, lv) {
+    const C = h < 3 ? SEA_C : LAND_C, wet = terrainWet(x), k = lv >= 3 ? x % 3 : 0, q = c => wet ? soak(c) : c, p = stand(x - 6, 14, wet, k ? C.stoneD : '');
+    for (let i = 0; i < 26; i++) { const n = noise[x + i + W * 5], m = k === 0 ? (i < 9 || i > 15 ? 3 + n * 6 : n * 3) : 1 + n * 3, u = Math.ceil(m), gx = x - 13 + i, gy = groundY(gx); if (n > .2) { rect(q(i % 5 ? C.stone : C.stoneD), gx, gy - u, 1, u); if (n > .5) rect(q(C.moss), gx, gy - u, 1, 1); } } // がれきは坂に沿わせる
+    if (k === 1) for (let i = 0; i < 9; i++) { const m = 12 + Math.round(i * 1.1 + noise[x + i + W * 6] * 5); p(i > 5 ? C.stoneD : C.stone, 2 + i, m, 1, m); if (i % 3 === 0) p(C.moss, 2 + i, m, 1, 2 + i % 4); } if (k === 1) for (const up of [15, 8]) p(C.dark, 6, up, 2, 3);
+    if (k === 2) { const m = lv >= 4 ? 19 : 13; for (const a of [0, 10]) { p(C.stone, a, m - a % 4, 4, m - a % 4); p(C.stoneD, a + 2, m - a % 4, 2, m - a % 4); p(C.moss, a, m - a % 4, 3, 1); p(C.moss, a + 3, 7, 1, 4); } p(C.stoneD, 4, 3, 6, 3); }
+  }
+  const terrainWet = x => groundY(x) > sm.sea + 3;
+  /* 海の文明が生まれたばかりのしるし。まだ建物の場所がないので、浅い海の底から決まった順に探す */
+  let cairn = null;
+  function pile() {
+    const v = S.civ; if (!cairn || cairn.v !== v.at) { cairn = { v: v.at, x: -1 }; for (let i = 0; i < 400 && cairn.x < 0; i++) { const x = Math.floor((v.at * .137 + i * .271) % 1 * (W - 40)) + 20, d = groundY(x) - sm.sea; if (d > 14 && d < 60) cairn.x = x; } }
+    return cairn.x;
+  }
+  function towns(v0, v1, dt) {
+    lamps.length = 0; const v = town = S.civ || (launch && launch.town), near = x => x > v0 - 20 && x < v1 + 20;
+    for (const [x, h, lv] of S.ruins || []) if (near(x) && !(v && v.sites.some(q => Math.abs(q[0] - x) < 28))) ruin(x, h, lv); // 新しい街は遺跡の上に建つ
+    if (!v) return; const col = townCol(v), C = v.sea ? SEA_C : LAND_C;
+    if (!v.lv && v.sea) { const x = pile(); if (x > 0 && near(x)) { const p = stand(x - 5, 10, true, C.stoneD); p(C.stoneD, 0, 3, 10, 3); p(C.stone, 1, 6, 7, 3); p(C.stoneD, 2, 9, 5, 3); p(col, 3, 11, 3, 2); } }
+    v.sites.forEach(([x, h], i) => {
+      if (!near(x)) return; const wet = terrainWet(x), k = Math.min(Math.floor(i / 3) + 1, Math.max(1, v.lv)), L = x - 14; // 早くからある場所ほど古い建物。衰退すると、新しい建物は使えなくなる
+      if (v.lv >= 5 && i === 0) pad(L, C, wet, v.sea, col, v !== S.civ);
+      else if (k === 1) { const f = v.lv >= 3 ? house : hut; f(L, C, wet, col); f(L + 15, C, wet, col); }
+      else if (k === 2) field(L + 1, C, wet, v.sea);
+      else if (k === 3) { tower(L + 2, C, wet, col); house(L + 15, C, wet, col); }
+      else works(L, C, wet, col, dt);
+    });
+  }
+  /* 陸の街は夜に、海の底の街はいつも光る */
+  function townLights(nt) {
+    if (!lamps.length || (launch && town === launch.town && launch.t > 3)) return; const C = town.sea ? SEA_C : LAND_C, on = q => nt > .3 || (q[4] && town.sea); // 旅立ったあとの街は、明かりが消える
+    bx.globalAlpha = .1; for (const q of lamps) if (on(q)) disc(q[0] + q[2] / 2, q[1] + q[3] / 2, 6, C.glow);
+    bx.globalAlpha = 1; for (const q of lamps) if (on(q)) rect(C.light, q[0], q[1], q[2], q[3]);
+  }
+
+  /* ---------- 旅立ち ----------
+     sim.js では一瞬で終わるので、星の時間とは別に、画面の時間で見せる。その間だけ、消えた街も描きつづける */
+  const IGNITE = 1.8, SHOW = 10.5, climb = t => t <= 0 ? 0 : 6 * t + 11 * t * t;
+  function depart(tn) {
+    if (!tn || !tn.sites.length) return; // 建物のない文明は、お知らせだけにする
+    const [x] = tn.sites[0]; launch = { t: 0, x, town: Object.assign({ lv: 5 }, tn), cam: !(view.follow && view.star), px: null, up: 0 };
+  }
+  function flame(x, y, k) {
+    const f = calm ? 1 : .75 + .25 * Math.sin(clock * 31) + .2 * Math.sin(clock * 47), n = Math.round(15 * k * f);
+    bx.globalAlpha = .16; disc(x, y + 5 * k, 15 * k, '#ffb347'); bx.globalAlpha = 1;
+    for (let i = 0; i < n; i++) { const w = Math.max(1, Math.round(6 * k * (1 - i / n))); rect(i < n * .35 ? '#fff6d0' : i < n * .7 ? '#ffb02e' : '#e4602e', x - w / 2, y + i, w, 1); }
+  }
+  function drawLaunch(dt) {
+    if (!launch) return; const l = launch, tn = l.town, C = tn.sea ? SEA_C : LAND_C, col = townCol(tn), L = l.x - 14, sea = Math.round(sm.sea); l.t += dt;
+    let y = H; if (tn.sea) y = sea + 1; else for (let i = 0; i < 28; i++) y = Math.min(y, groundY(L + i));
+    const base = y; l.up = climb(l.t - IGNITE); y -= Math.round(l.up); const shy = !calm && l.t < IGNITE && l.t > .5 ? Math.round(Math.sin(clock * 50) * .6) : 0;
+    if (y > -SKY - 50) {
+      if (l.t > .4) flame(L + 17, y - 4, l.t < IGNITE ? .8 : 1.8);
+      ship((c, dx, up, w, h) => rect(c, L + dx + shy, y - up, w, h), C, col);
+      if (!calm && l.t > .4 && Math.random() < dt * 45) { const low = l.up < 40, d = Math.random() < .5 ? -1 : 1; parts.push({ x: L + 15 + Math.random() * 4, y: low ? base - 4 : y + 12, vx: low ? d * (10 + Math.random() * 26) : (Math.random() - .5) * 5, vy: low ? -2 - Math.random() * 6 : 4, g: 0, l: 1.6 + Math.random() * 1.8, c: Math.random() < .5 ? '#e4e2e6' : '#b9b5bf', r: 2 + Math.floor(Math.random() * 3) }); }
+    }
+    tn.sites.slice(1).filter((q, i) => i % 3 === 1).forEach(([x], i) => { // ほかの街からも、小さな船があとを追う
+      const t = l.t - 3 - i * .7; if (t < 0) return; const y = Math.min(sea, groundY(x)) - 6 - Math.round(climb(t)); if (y < -SKY - 20) return;
+      flame(x + 2, y, .6); rect('#e9ecf2', x, y - 10, 4, 10); rect('#b9c0d0', x + 3, y - 10, 1, 10); rect(col, x + 1, y - 12, 2, 2); rect(col, x - 1, y - 3, 1, 3); rect(col, x + 4, y - 3, 1, 3);
+    });
+    const q = l.t - 7.2; if (q > 0 && q < 2.4) { const r = Math.round(6 * Math.sin(q / 2.4 * Math.PI)), sy = Math.max(-SKY + 14, Math.round(l.top || 0) + 14); rect('#fff6d0', L + 17 - r, sy, r * 2 + 1, 1); rect('#fff6d0', L + 17, sy - r, 1, r * 2 + 1); } // 空のむこうで、ひとつ光る
+    if (l.t > SHOW) launch = null;
+  }
+  /* 見のがさないように、旅立ちの場所へカメラを向ける。遊ぶ人がカメラを動かしたら、すぐにやめる。
+     画面の下に出るお知らせで発射台が隠れないよう、地面をいつもより上に映す */
+  function launchCam(hw, hh, dt) {
+    const l = launch; if (!l || !l.cam) return false;
+    if (view.drag || view.follow || (l.px !== null && Math.abs(view.x - l.px) > .5) || (l.pz && view.z !== l.pz)) { l.cam = false; return false; }
+    const far = Math.abs(l.x - view.x) > view.hw * 1.6; view.x += (l.x - view.x) * (calm || far ? 1 : Math.min(1, dt * 2.5));
+    const rest = restY(hh) + hh * .34, sky = hh - SKY, up = calm ? 0 : smooth(l.up, 30, 200) * (1 - smooth(l.t, 8.6, 10.3)); // ロケットを追って見上げ、最後に地上へもどる
+    view.y += (rest + (Math.min(rest, sky) - rest) * up - view.y) * (calm || far ? 1 : Math.min(1, dt * 4)); return true;
+  }
+
   /* ---------- 毎フレーム ---------- */
   function fx(e) {
     if (e.t === 'meteor') meteor = { t: 0, x: clamp(view.x + (Math.random() - .3) * 260, 300, W - 60) };
     if (e.t === 'erupt') { shake = calm ? 0 : 1.2; for (let i = 0; i < 70; i++) lava(1.6); }
+    if (e.t === 'leave') depart(e.town);
     if (e.t === 'flare') flash = Math.max(flash, .35);
   }
   function lava(k) { parts.push({ x: Sim.VOLC + Math.random() * 6 - 3, y: 50, vx: (Math.random() - .5) * 60 * k, vy: -50 - Math.random() * 60 * k, g: 95, l: 1.2 + Math.random(), c: Math.random() < .5 ? '#ffb02e' : '#e4482e' }); }
@@ -318,6 +444,7 @@
     if (erupt) { if (Math.random() < dt * 40) lava(1); rect('#ff8a2e', Sim.VOLC - 6, 51, 13, 2); for (let x = Sim.VOLC - 8; x > Sim.VOLC - 130; x--) if ((x + Math.floor(clock * 7)) % 5 < 3) rect('#f2622e', x, terrain[x] - 1, 1, 3); }
 
     for (const a of actors) drawActor(a, true);
+    towns(v0, v1, dt); // 木に隠れず、生き物はその前を歩けるように、植物と動物のあいだに描く
     for (const a of actors) drawActor(a, false);
 
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.l -= dt; p.vy += p.g * dt; p.x += (p.vx + (p.w ? Math.sin(clock * 3 + i) * 3 : 0)) * dt; p.y += p.vy * dt; if (p.l <= 0 || (p.sea && p.y < sea)) { parts.splice(i, 1); continue; } rect(p.c, p.x, p.y, p.r || 1, p.r || 1); }
@@ -330,11 +457,13 @@
     }
     if (!snowy) for (let i = 0; i < 42; i++) { const x = Math.floor(Sim.SX * 2015 + (i * 61.7 + clock * (22 + i % 7 * 5)) % (420 * Sim.SX)); if (x > v0 && x < v1 && zmap[x] === 7) rect('#f0cf90', x, groundY(x) - 2 - (i * 7) % 26 + Math.sin(clock * 2 + i) * 2, 2, 1); } // 砂ぼこり
     if (nt > .05 || sm.light < .7) { bx.globalAlpha = clamp(nt * .3 + (1 - dim) * .35, 0, .6); rect('#0a0d2a', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; }
+    townLights(nt);
     for (const a of actors) {
       if (!seen(a)) continue; const g = a.sp.g, [x, y, w, h] = box(a);
       if (a.h === 0 && g.kind !== PHOTO && a.a > .6 && (g.seed % 3 || g.cx < .2)) { if (Math.sin(clock * 2 + a.t) > -.3) { rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * (a.dir > 0 ? .7 : .3), y + h * .45, 1, 1); if (w > 14) rect('hsl(' + g.hue2 + ' 90% 75%)', x + w * .45, y + h * .5, 1, 1); } }
       if (Sim.isMind(g) && a.h >= 3 && nt > .3) { const fxx = x + (a.dir > 0 ? w * .72 : w * .28), fy = y + h * .4, q = Math.floor(clock * 8 + a.off * 9) % 3; bx.globalAlpha = .16; disc(fxx, fy, 11 + q, '#ffb347'); bx.globalAlpha = 1; rect('#ff7a2e', fxx - 1, fy - 1, 3, 3); rect('#ffe08a', fxx, fy - 1 - (q > 0), 1, 3); }
     }
+    drawLaunch(dt);
     if (meteor) { meteor.t += dt / 1.1; const t = meteor.t, x = meteor.x - 260 * (1 - t), y = -SKY - 30 + (Math.min(sea, groundY(meteor.x)) + SKY + 30) * t; for (let i = 0; i < 16; i++) disc(x - i * 5, y - i * 3.3, Math.max(1, 6 - i * .35), i < 2 ? '#fff6d0' : i < 6 ? '#ffb02e' : '#c8482e'); if (t >= 1) { flash = calm ? .3 : 1; shake = calm ? 0 : 1.8; burst(x, y, '#ffb02e', 60); for (let i = 0; i < 40; i++) parts.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, g: 6, l: 3 + Math.random() * 2, c: '#54484a', r: 4 }); meteor = null; } }
     if (flash > 0) { bx.globalAlpha = Math.min(.9, flash); rect('#fff4d8', v0, -SKY, vw, H + SKY); bx.globalAlpha = 1; flash -= dt * .9; }
     if (S.shocks.some(q => q.type === 'flare')) { const c = ['#5ef2b8', '#8f7bff', '#f27bd0']; for (let x = v0; x < v1; x += 3) { const y = 22 + Math.sin(x * .02 + clock * .5) * 10 + Math.sin(x * .05 - clock) * 5; bx.globalAlpha = .28; rect(c[Math.floor(x / 90) % 3 | 0], x, y, 2, 16 + 8 * Math.sin(x * .09 + clock)); } bx.globalAlpha = 1; }
@@ -351,13 +480,14 @@
   function fitCam(c) { const m = minZ(c), z = Math.max(m, view.z); view.z = clamp(z, m, m + 6); const w = c.width / view.z / 2, h = c.height / view.z / 2; view.x = clamp(view.x, w, W - w); view.y = clamp(view.y, h - SKY, H - h); view.hw = w; return [w, h]; }
   function present(cv, dt) {
     if (!view.follow && !view.auto) view.star = null;
-    if ((view.follow || view.auto) && !view.drag) {
+    const led = launchCam(cv.width / view.z / 2, cv.height / view.z / 2, dt); if (led) view.star = null;
+    if (!led && (view.follow || view.auto) && !view.drag) {
       if (view.auto) { view.autoT -= dt; if (!view.star || view.star.out || view.autoT < 0) { const live = actors.filter(a => !a.out), best = live.filter(a => a.sp.id === view.want), an = live.filter(a => a.sp.g.kind === HETERO && a.sp.g.cx > .22), busy = an.filter(a => a.prey || (a.act && a.act.k === 'meat')), l = best.length ? best : busy.length && Math.random() < .7 ? busy : an.length ? an : live; view.star = l[Math.floor(Math.random() * l.length)]; view.want = 0; view.autoT = 18; view.z = homeZ(cv) * 1.5; } }
       else if (!view.star || view.star.out || view.star.sp.id !== view.sel) view.star = actors.find(a => a.sp.id === view.sel && !a.out);
       if (view.star) { const b = box(view.star), q = Math.abs(b[0] - view.x) > view.hw * 1.6 ? 1 : Math.min(1, dt * 1.8); view.x += (b[0] + b[2] / 2 - view.x) * q; const g = groundY(b[0] + b[2] / 2), my = b[1] + b[3] / 2; view.y += ((g < sm.sea ? Math.min(my, landY(g, cv.height / view.z / 2)) : my) - view.y) * q; }
     }
-    if (view.autoY && !view.star) view.y += (restY(cv.height / view.z / 2) - view.y) * Math.min(1, dt * 4);
-    const [hw, hh] = fitCam(cv), z = view.z, c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    if (view.autoY && !view.star && !led) view.y += (restY(cv.height / view.z / 2) - view.y) * Math.min(1, dt * 4);
+    const [hw, hh] = fitCam(cv); if (led) { launch.px = view.x; launch.pz = view.z; launch.top = view.y - hh; } const z = view.z, c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
     const j = shake > 0 ? Math.round(Math.sin(clock * 60) * 2 * Math.min(1, shake)) * z : 0;
     const ox = Math.round((hw - view.x) * z) + j, oy = Math.round((hh - view.y) * z);
     c.fillStyle = '#14182b'; c.fillRect(0, 0, cv.width, cv.height); { const a = Math.max(0, Math.floor(view.x - hw) - 3), b = Math.min(W, Math.ceil(view.x + hw) + 3); c.drawImage(buf, a, 0, b - a, H + SKY, ox + a * z, oy - SKY * z, (b - a) * z, (H + SKY) * z); }

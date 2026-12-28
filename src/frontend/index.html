@@ -24,6 +24,7 @@
         <div><dt>種</dt><dd id="s-sp">1</dd></div>
       </dl>
       <p id="s-lord"></p>
+      <p id="s-civ" hidden></p>
     </header>
     <div id="toast" role="status" aria-live="polite" hidden><strong></strong><p></p></div>
     <aside id="card" hidden>
@@ -32,6 +33,7 @@
       <h2 id="c-name"></h2>
       <p id="c-cls"></p>
       <p id="c-desc"></p>
+      <p id="c-civ" hidden></p>
       <button id="c-follow">追いかける</button>
       <div id="c-bars"></div>
       <p id="c-line"></p>
@@ -79,6 +81,7 @@
 <dialog id="zukan" aria-labelledby="z-title">
   <header><h2 id="z-title">生き物図鑑</h2><span id="z-total"></span><button id="z-x" class="x" aria-label="閉じる">×</button></header>
   <p id="z-error" role="alert" hidden>この記録は保存できていません。ブラウザの空き容量や設定を確かめてください。</p>
+  <div id="z-tabs" class="seg" role="group" aria-label="図鑑の見かた"><button data-tab="life">生き物</button><button data-tab="star">星の種類 <span id="z-stars"></span></button></div>
   <nav id="z-nav" aria-label="図鑑の分類" hidden><button id="z-back">全体にもどる</button><b id="z-class"></b><span id="z-part"></span></nav>
   <div id="z-list"></div>
   <section id="z-info" aria-live="polite">
