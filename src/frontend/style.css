@@ -60,6 +60,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 #treebox header button{padding:0 8px;font-size:14px}
 #t-name{font-weight:400}
 #treescroll{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#t-all.gone{border-color:var(--sun);color:var(--sun)}
 #treebox small{font-size:14px;color:var(--dim)}
 #tree{width:100%;cursor:pointer;display:block}
 

@@ -267,7 +267,8 @@
 
   /* ---------- 系統樹 ----------
    * 全体: 分類ごとの栄枯盛衰を帯の太さで表す / 分類を選ぶと、その中の種の枝分かれを表す */
-  let geo = null;
+  /* 全体をいつも同じ幅に詰めると、長く遊んだ星では1ドット進むのに何十ステップもかかり、止まって見える。ふだんは最近の RECENT ステップだけを映す */
+  const RECENT = 6000; let geo = null, whole = false;
   const fine = matchMedia('(pointer:fine)').matches;
   function prep(rows, minH) {
     const box = $('treescroll'), W = box.clientWidth, d = Math.min(2, devicePixelRatio || 1), lh = Math.max(minH, Math.min(26, Math.floor((box.clientHeight - 20) / Math.max(1, rows)))), H = Math.max(box.clientHeight - 1, rows * lh + 20);
@@ -283,14 +284,14 @@
   }
   const ORDER = ['mamm', 'bird', 'dino', 'rept', 'amph', 'fish', 'insc', 'arac', 'arth', 'moll', 'worm', 'cnid', 'prot', 'angi', 'gymn', 'fern', 'moss', 'alga', 'cyan', 'bact'];
   function drawAll() {
-    const rows = ORDER.filter(c => S.cls[c]), { c, W, H, lh } = prep(rows.length, 17), L = W < 520 ? 104 : 132, R = 34, X = s => Math.round(L + s / Math.max(400, S.step) * (W - L - R)), Y = i => 18 + i * lh + (lh >> 1);
-    $('t-all').hidden = true; $('t-name').textContent = ''; $('t-help').textContent = '帯の太さは個体数。' + (fine ? 'クリック' : 'タップ') + 'でその分類の種を見る';
+    const rows = ORDER.filter(c => S.cls[c]), { c, W, H, lh } = prep(rows.length, 17), L = W < 520 ? 104 : 132, R = 34, from = whole ? 0 : Math.max(0, S.step - RECENT), X = s => Math.round(L + (s - from) / Math.max(400, S.step - from) * (W - L - R)), Y = i => 18 + i * lh + (lh >> 1);
+    $('t-all').hidden = true; $('t-span').hidden = S.step <= RECENT; $('t-span').textContent = whole ? '最近だけ見る' : '最初から見る'; $('t-name').textContent = ''; $('t-help').textContent = '帯の太さは個体数。' + (fine ? 'クリック' : 'タップ') + 'でその分類の種を見る';
     marks(c, X, H, L, W - R);
     const n = {}; for (const x of S.species) n[x.g.c] = (n[x.g.c] || 0) + 1;
     rows.forEach((k, i) => {
-      const q = Sim.CLS[k], r = S.cls[k], y = Y(i), on = hover === k, a = r.s, half = (lh - 3) / 2, x0 = X(r.b);
+      const q = Sim.CLS[k], r = S.cls[k], y = Y(i), on = hover === k, a = r.s, half = (lh - 3) / 2, x0 = X(Math.max(r.b, from));
       if (on) { c.fillStyle = '#232b50'; c.fillRect(0, y - (lh >> 1), W, lh); }
-      const pi = rows.indexOf(r.p); if (pi >= 0) { c.fillStyle = '#5c6796'; const yp = Y(pi); for (let yy = Math.min(y, yp); yy <= Math.max(y, yp); yy += 3) c.fillRect(x0, yy, 1, 2); }
+      const pi = rows.indexOf(r.p); if (pi >= 0 && r.b >= from) { c.fillStyle = '#5c6796'; const yp = Y(pi); for (let yy = Math.min(y, yp); yy <= Math.max(y, yp); yy += 3) c.fillRect(x0, yy, 1, 2); }
       c.fillStyle = q.col; let px = x0; for (let j = 0; j < a.length; j += 2) { const xx = X(a[j]); if (xx <= px) continue; const v = a[j + 1]; if (v > 0) { const t = Math.max(1, Math.round(Math.min(1, Math.sqrt(v / 150)) * half * 2)); c.fillRect(px, y - (t >> 1), xx - px, t); } px = xx; }
       c.font = Math.min(14, lh) + 'px DotGothic16, monospace'; c.fillStyle = n[k] ? q.col : '#6d7599'; c.fillText(q.n, 2, y); c.fillStyle = n[k] ? '#ece7d3' : '#6d7599'; c.fillText(n[k] ? n[k] + '種' : '絶滅', W - R + 4, y);
     });
@@ -301,7 +302,10 @@
     for (const t of mem) if (ids.has(t.p)) { if (!kids.has(t.p)) kids.set(t.p, []); kids.get(t.p).push(t); } else roots.push(t);
     const rows = [], walk = t => { rows.push(t); (kids.get(t.id) || []).sort((a, b) => b.b - a.b).forEach(walk); }; roots.forEach(walk);
     const { c, W, H, lh } = prep(rows.length, 17), R = W < 520 ? 118 : 250, t0 = mem.reduce((m, t) => Math.min(m, t.b), S.step), span = Math.max(120, S.step - t0), X = s => Math.round(6 + (s - t0) / span * (W - R - 12)), Y = i => 18 + i * lh + (lh >> 1), at = new Map(rows.map((t, i) => [t.id, i]));
-    $('t-all').hidden = false; $('t-name').textContent = q.n; $('t-name').style.color = q.col; $('t-help').textContent = '今いるのは' + mem.filter(t => live.has(t.id)).length + '種。絶滅した種も' + (fine ? 'クリック' : 'タップ') + 'で見られる';
+    const gone = !S.species.some(x => x.g.c === group), press = fine ? 'クリック' : 'タップ'; // 絶滅した分類は、時間が進んでも絵が変わらない。止まったと間違えないように、はっきり示す
+    $('t-all').hidden = false; $('t-all').classList.toggle('gone', gone); $('t-span').hidden = true; $('t-name').textContent = q.n + (gone ? '（絶滅）' : ''); $('t-name').style.color = q.col;
+    $('t-help').textContent = gone ? (rows.length ? '昔の種は' + press + 'で見られる' : '') : '今いるのは' + mem.filter(t => live.has(t.id)).length + '種。絶滅した種も' + press + 'で見られる';
+    if (!rows.length) { c.font = '14px DotGothic16, monospace'; c.fillStyle = '#848cb0'; c.fillText('ずっと昔に絶滅して、種の記録は残っていない。', 6, 28); }
     marks(c, X, H, 0, W - R);
     const line = new Set(); for (let i = at.get(view.sel); i !== undefined; i = at.get(rows[i].p)) line.add(rows[i].id);
     rows.forEach((t, i) => {
@@ -314,6 +318,7 @@
   }
   function treeAt(e) { if (!geo) return 0; const i = Math.floor((e.clientY - tree.getBoundingClientRect().top - 18) / geo.lh), v = (geo.all || geo.rows)[i]; return v ? v.id || v : 0; }
   function openGroup(c) { group = c; hover = 0; $('treescroll').scrollTop = 0; drawTree(); }
+  $('t-span').addEventListener('click', () => { whole = !whole; drawTree(); });
   $('t-all').addEventListener('click', () => { if (view.sel) select(0); openGroup(''); });
   tree.addEventListener('pointermove', e => { const id = treeAt(e); if (id !== hover) { hover = id; drawTree(); } });
   tree.addEventListener('pointerleave', () => { hover = 0; drawTree(); });
@@ -351,13 +356,13 @@
   function story() {
     now = Sim.affinity(Object.assign({}, S.eff, { o2: S.flags.multi ? Sim.o2goal(S) : 21 }), S.luck || {}); favor();
     const L = S.lord || ['', '']; $('s-lord').textContent = S.flags.multi ? '陸の主役 ' + (L[1] ? Sim.CLS[L[1]].n : '空席') + '　海の主役 ' + (L[0] ? Sim.CLS[L[0]].n : '空席') : S.type || '';
-    const r = route(S).slice(-7), p = $('path'), key = r.join() + S.type; if (p.dataset.k !== key) { p.dataset.k = key; p.replaceChildren(esc((S.type || 'この星') + (r.length ? ' 陸の主役:' : ''))); r.forEach((c, i) => { const b = esc((i ? '→ ' : '') + Sim.CLS[c].n); b.style.color = Sim.CLS[c].col; p.append(b); }); }
+    const r = route(S).slice(-7), p = $('path'), key = r.join() + S.type + p.clientWidth; if (p.dataset.k !== key) { p.dataset.k = key; p.replaceChildren(esc((S.type || 'この星') + (r.length ? ' 陸の主役:' : ''))); r.forEach((c, i) => { const b = esc((i ? '→ ' : '') + Sim.CLS[c].n); b.style.color = Sim.CLS[c].col; p.append(b); }); while (p.scrollWidth > p.clientWidth && p.children.length > 2) p.children[1].remove(); } // 入りきらないときは古いほうから省き、今の主役を必ず見せる
   }
   function readPast() { try { return JSON.parse(localStorage.getItem(PAST)) || []; } catch (e) { return []; } }
   function remember() { if (!S.flags.multi) return; const l = readPast(); l.unshift({ t: S.type || '名もない星', m: S.myr, r: route(S).slice(-8), e: Sim.era(S), i: S.species.some(x => Sim.isMind(x.g)) || (S.left || []).length > 0, l: S.left || [] }); try { localStorage.setItem(PAST, JSON.stringify(l.slice(0, 30))); } catch (e) { /* 残せなくても遊べる */ } }
   function drawPast() { const l = readPast(); $('past').replaceChildren(...(l.length ? l.map(o => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = o.t + ' ' + Sim.fmt(o.m); if (o.i) b.className = 'mind'; li.append(b, (o.r.length ? o.r.map(c => Sim.CLS[c] ? Sim.CLS[c].n : '').join(' → ') : '陸に主役は現れなかった') + '。最後は「' + o.e + '」' + (o.l && o.l.length ? '。' + o.l.map(c => Sim.MIND[c]).filter(Boolean).join('と') + 'が、星の海へ旅立った' : '')); return li; }) : [Object.assign(document.createElement('li'), { textContent: '新しい星をはじめると、今の星の歩みがここに残る。' })])); }
 
-  function start() { mix.clear(); if (snd) snd.hush(); World.cues.length = 0; drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
+  function start() { mix.clear(); if (snd) snd.hush(); World.cues.length = 0; drawPast(); World.setState(S); mapSea = null; if (!S.flags.multi) view.x = 0; else if (!view.x) view.x = 1050 * Sim.SX; view.y = 118; group = ''; whole = false; pics.clear(); $('log').replaceChildren(...S.log.slice(-90).reverse().map(logItem)); $('chron').replaceChildren(...S.chron.slice().reverse().map(logItem)); for (const f of S.fx) if (f.e && f.e.big) toastQ.push(f.e); S.fx.length = 0; select(0); panel(); drawTree(); meet(true); }
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; if (!view.follow && !view.auto) view.z = World.homeZ(cv); } }
   new ResizeObserver(() => { size(); drawTree(); }).observe($('scene'));
   new ResizeObserver(() => { const h = $('hud'); if (h.offsetHeight) $('scene').style.setProperty('--hud', h.offsetTop + h.offsetHeight + 'px'); }).observe($('hud')); // 文明の行が出ると高さが変わるので、小さなカードの位置を合わせる
