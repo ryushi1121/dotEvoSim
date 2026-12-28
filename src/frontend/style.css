@@ -87,7 +87,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 .log li[data-id]{cursor:pointer}
 .log small{float:right;font-size:13px;line-height:22px;margin-left:8px;color:var(--sea);font-variant-numeric:tabular-nums}
 #logtabs{flex:none}#logtabs button{flex:1;padding:3px 8px;font-size:14px}#logtabs~.log{margin-top:-2px}
-#reset{margin-top:10px}
+#reset,#b-title{margin-top:10px}
 
 .bare #app{grid-template:1fr/1fr;grid-template-areas:"scene"}
 .bare #panel,.bare #treebox,.bare #hud,.bare #ctl,.bare #card{display:none}
@@ -147,7 +147,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 #help[open]{display:flex;flex-direction:column}#help::backdrop{background:#0b0e1acc}
 #help header{display:flex;align-items:center;padding:8px 12px;border-bottom:2px solid var(--line)}#help h2{font-size:20px;color:var(--sun)}#h-x{margin-left:auto;padding:0 8px}
 #h-body{min-height:0;overflow:auto;padding:12px 16px 18px;background:var(--bg);scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-#h-logo{display:block;width:100%;max-width:528px;height:auto;margin:0 auto 12px;image-rendering:pixelated}
+#h-logo,#ti-logo{display:block;width:100%;max-width:528px;height:auto;margin:0 auto 12px;image-rendering:pixelated}
 #help h3{margin:18px 0 6px;font-size:16px;font-weight:400;color:var(--sun)}
 #help ol{margin:0;padding:0 0 0 1.6em}#help li{margin-top:6px}#help li b{display:block;font-weight:400;color:var(--sea)}
 #help dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}#help dt{color:var(--sea)}#help dd{margin:0}
@@ -158,3 +158,17 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2
 #unsaved[hidden]{display:none}
 #unsaved p{flex:1 1 240px;margin:0;font-size:14px;color:var(--text)}
 .warned #toast,.warned #b-show,.warned #card{margin-bottom:var(--warn,0)}
+
+/* ---------- タイトル画面 ---------- */
+#title{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:24px 16px;background:var(--bg)}
+#title>div{width:min(704px,100%);margin:auto}
+#ti-main{text-align:center}#ti-main>p{color:var(--dim)}#title h1{margin:0}#ti-logo{max-width:704px;margin-bottom:10px}
+#ti-menu{display:flex;flex-direction:column;gap:10px;width:min(380px,100%);margin:22px auto 0}
+#ti-menu button{padding:9px 14px;white-space:normal}#ti-menu b{display:block;font-weight:400;font-size:18px}#ti-menu small{display:block;font-size:14px;color:var(--dim)}#ti-menu #ti-go{border-color:var(--sun)}
+#title header{display:flex;align-items:center;gap:14px;margin-bottom:14px}#title h2{font-size:20px;color:var(--sun);outline:none}
+#ti-info{margin-top:14px;padding:10px 14px;background:var(--panel);border:2px solid var(--line);min-height:84px}#ti-info h3{margin:0;font-size:18px;font-weight:400;color:var(--sun)}
+#ti-warn{margin-top:10px;font-size:14px;color:var(--dim)}#ti-start{display:block;width:100%;margin-top:14px;padding:10px;background:var(--sun);border-color:var(--sun);color:#221a10}#ti-start:hover{border-color:var(--text)}
+#ti-log{list-style:none;display:flex;flex-direction:column;gap:8px}#ti-log li{display:flex;gap:12px;align-items:center;padding:8px 12px;background:var(--panel);border:2px solid var(--line);font-size:14px;color:var(--dim)}
+#ti-log canvas{flex:none;width:88px;height:66px;image-rendering:pixelated}#ti-log b{display:block;font-weight:400;font-size:16px;color:var(--text)}#ti-log .mind{color:var(--sun)}
+#ti-stars em{background:var(--sea)}
+@media(max-width:480px){#title{padding:14px 10px}#ti-stars{grid-template-columns:repeat(3,minmax(0,1fr))}#ti-stars button{font-size:13px;padding:4px 2px}#ti-logo{margin-top:6px}}

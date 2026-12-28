@@ -108,3 +108,19 @@ test('右に足した沖は、いつも深海で、すめる広さには数え�
   const s = Sim.create(); Sim.computeEnv(s); const m = Sim.zoneMap(s.eff.sea); let deep = 0; for (let x = 0; x < Sim.CORE; x++) deep += m[x] === 0;
   for (const h of [0, 1]) assert.equal(s.eff.area[h], deep / Sim.SX / 120);
 });
+
+test('星の種類を選ぶと、その種類の環境で始まる', () => {
+  for (const [name, , env] of Sim.TYPES) {
+    const s = Sim.create(name); assert.equal(s.type, name);
+    for (const k in env) if (k !== 'temp') assert.equal(s.env[k], env[k], name + ' ' + k); else assert.ok(Math.abs(s.env.temp - env.temp) <= 2, name);
+    for (let i = 0; i < 30; i++) Sim.step(s);
+    assert.ok(s.species.length > 0, name);
+  }
+});
+
+test('種類を選ばないか、知らない名前なら、おまかせで決まる', () => {
+  const names = Sim.TYPES.map(t => t[0]), seen = new Set();
+  for (let i = 0; i < 300; i++) seen.add(Sim.create().type);
+  assert.deepEqual([...seen].sort(), [...names].sort());
+  assert.ok(names.includes(Sim.create('ない星').type));
+});
