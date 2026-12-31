@@ -148,3 +148,33 @@ test('進化が進んでも、1つの星で別のなかまが同じ名前で図�
     const n = Object.values(book).map(r => r.n); assert.equal(new Set(n).size, n.length, n.join());
   }
 });
+
+test('ゆらぎを切ると、自然の災害は終わり、自分で起こした災害は残る', () => {
+  const s = Sim.create();
+  Sim.disaster(s, 'erupt', true); Sim.disaster(s, 'ice');
+  Sim.setDrift(s, false);
+  assert.deepEqual(s.shocks.map(k => k.type), ['ice']);
+  assert.deepEqual(Sim.causes(s), ['氷期']);
+});
+
+test('ゆらぎを切って災害も文明もなければ、環境はつまみの値から動かない', () => {
+  const s = Sim.create(); Sim.setDrift(s, false);
+  for (let i = 0; i < 1500; i++) {
+    Sim.step(s);
+    for (const k of ['temp', 'light', 'sea', 'rain', 'volc', 'ray']) assert.equal(s.eff[k], s.env[k]);
+  }
+  assert.deepEqual(Sim.causes(s), []);
+});
+
+test('隕石の冬は、主役を決める長い目の気候に数えない', () => {
+  const s = Sim.create(); Sim.setDrift(s, false); s.env.temp = 23; Sim.computeEnv(s); s.clim.temp = 23;
+  Sim.disaster(s, 'meteor');
+  for (let i = 0; i < 200; i++) Sim.step(s);
+  assert.ok(s.eff.temp < 20, '気温は下がっている');
+  assert.ok(Math.abs(s.clim.temp - 23) < .01, `長い目の気候: ${s.clim.temp}`);
+});
+
+test('ひんやりした長雨では、哺乳類より軟体動物が向く', () => {
+  const A = Sim.affinity({ temp: 12, rain: 1.8, sea: 0, volc: .5, o2: 21 }, {}).land;
+  assert.ok(A.moll > A.mamm * 1.5);
+});
