@@ -6,7 +6,7 @@
   /* 世界の上に足す空の高さ。陸を見るとき、生き物のいない地中の代わりに空を見せるため。シミュレーションの座標は変えず、y が負の場所として描く */
   const SKY = 96;
   /* 世界全体を毎回写すと重いので、buf には見えている幅だけを描く。[seen0, seen1] は、いま buf に描いてある範囲 */
-  const buf = document.createElement('canvas'); buf.width = 512; buf.height = H + SKY; const bx = buf.getContext('2d'); let seen0 = 0, seen1 = 0;
+  const buf = document.createElement('canvas'); buf.width = 512; buf.height = H + SKY; let bx = buf.getContext('2d'); let seen0 = 0, seen1 = 0;
   const sky = document.createElement('canvas'); sky.width = W; sky.height = H + SKY; const sx = sky.getContext('2d'); const skyI = sx.createImageData(W, H + SKY);
   const gnd = document.createElement('canvas'); gnd.width = W; gnd.height = H; const gx = gnd.getContext('2d'); const gndI = gx.createImageData(W, H);
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
@@ -293,7 +293,7 @@
   const LAND_C = { wall: '#c9ad82', shade: '#a3855f', stone: '#a7a3a8', stoneD: '#7d7985', roof: '#a5643c', roofD: '#7f4a30', dark: '#3a3044', wood: '#7a5636', leaf: '#86b34a', ripe: '#e8c95a', metal: '#8a8f9f', metalD: '#5f6475', light: '#ffd87a', glow: '#ffb347', moss: '#5f7d4a' };
   const SEA_C = { wall: '#7fb0a8', shade: '#578a8a', stone: '#7ea6b4', stoneD: '#557d92', roof: '#b06f8f', roofD: '#85506f', dark: '#1f3550', wood: '#4d7a72', leaf: '#4f9a5c', ripe: '#9cc75a', metal: '#7593a8', metalD: '#4c6a82', light: '#8df7e2', glow: '#4fe0d0', moss: '#3f7d68' };
   const townCol = v => v.ink ? '#ff5fa2' : Sim.CLS[v.c].col;
-  const lamps = [], wetC = new Map();
+  const lamps = [], wetC = new Map(), glowC = document.createElement('canvas'); glowC.width = buf.width; glowC.height = H + SKY; const glowX = glowC.getContext('2d');
   const soak = c => { if (!wetC.has(c)) wetC.set(c, 'rgb(' + mix(hex(c), [28, 84, 122], .4).map(Math.round).join() + ')'); return wetC.get(c); };
   /* x を左端とした、地面の上に立つ筆。地面のくぼみは土台の色で埋める */
   function stand(x, w, wet, base) {
@@ -372,8 +372,15 @@
   /* 陸の街は夜に、海の底の街はいつも光る */
   function townLights(nt) {
     if (!lamps.length || (launch && town === launch.town && launch.t > 3)) return; const C = town.sea ? SEA_C : LAND_C, on = q => nt > .3 || (q[4] && town.sea); // 旅立ったあとの街は、明かりが消える
-    bx.globalAlpha = .1; for (const q of lamps) if (on(q)) disc(q[0] + q[2] / 2, q[1] + q[3] / 2, 6, C.glow);
-    bx.globalAlpha = 1; for (const q of lamps) if (on(q)) rect(C.light, q[0], q[1], q[2], q[3]);
+    const lit = lamps.filter(on); if (!lit.length) return;
+    /* 明かりは夜の暗さのあとに重ねるので、そのまま描くと手前の生き物まで隠してしまう。別の紙に描き、生き物の形をくり抜いてから重ねる */
+    const main = bx; if (glowC.width !== buf.width) glowC.width = buf.width; bx = glowX;
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, glowC.width, glowC.height); bx.setTransform(1, 0, 0, 1, -seen0, SKY);
+    bx.globalAlpha = .1; for (const q of lit) disc(q[0] + q[2] / 2, q[1] + q[3] / 2, 6, C.glow);
+    bx.globalAlpha = 1; for (const q of lit) rect(C.light, q[0], q[1], q[2], q[3]);
+    bx.globalCompositeOperation = 'destination-out';
+    for (const a of actors) { if (!seen(a)) continue; const [x, y, w, h] = box(a); if (lit.some(q => q[0] + q[2] + 7 > x && q[0] - 7 < x + w && q[1] + q[3] + 7 > y && q[1] - 7 < y + h)) drawActor(a, false); }
+    bx.globalCompositeOperation = 'source-over'; bx = main; bx.drawImage(glowC, seen0, -SKY);
   }
 
   /* ---------- 旅立ち ----------
